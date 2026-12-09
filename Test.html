@@ -211,7 +211,7 @@ body.editing-shape .stage-figure.processed .canvas-holder::after{display:none;}
 .file-row span{font-family:var(--mono);font-size:12px;color:#bcd6e8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .meta{font-family:var(--mono);font-size:11px;color:var(--muted);}
 
-.slider-row{display:block;margin-bottom:15px;}
+.slider-row{display:block;margin-bottom:13px;}
 .slider-row:last-of-type{margin-bottom:6px;}
 .slider-row .lbl{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#a9c4d8;margin-bottom:7px;letter-spacing:.02em;}
 .slider-row .lbl b{
@@ -365,7 +365,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       <div class="brand-mark">◉</div>
       <div>
         <h1>Rudraksha X-Ray Lab</h1>
-        <p>layered simulated radiograph · opencv.js pipeline</p>
+        <p>layered simulated radiograph · seed overlay on top</p>
       </div>
     </div>
     <div class="engine" id="engineStatus">
@@ -376,9 +376,9 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
 
   <div class="disclaimer">
     ⚠ <strong>Simulated visualization only.</strong>
-    The seed layer and the X-ray effect are artistic composites built from a reference image and
-    a surface photograph. Nothing here reveals, infers or measures the actual internal structure of
-    any Rudraksha bead. Not for authenticity, valuation, grading or medical use.
+    The X-ray effect and the seed layer are artistic composites built from a surface photograph and a
+    reference image. Nothing here reveals, infers or measures the actual internal structure of any
+    Rudraksha bead. Not for authenticity, valuation, grading or medical use.
   </div>
 
   <main class="layout">
@@ -447,7 +447,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       </div>
 
       <div class="card">
-        <h3>Layers</h3>
+        <h3>Seed layer <span class="pill" id="seedPill">loading</span></h3>
 
         <div class="seed-thumb" id="seedThumb">
           <canvas id="seedThumbCanvas"></canvas>
@@ -456,30 +456,50 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
 
         <label class="toggle-row">
           <input type="checkbox" id="showSeed" checked>
-          <span>Show seed layer</span>
-        </label>
-
-        <label class="toggle-row">
-          <input type="checkbox" id="showXray" checked>
-          <span>Show X-ray layer</span>
+          <span>Show seed layer (top)</span>
         </label>
 
         <label class="slider-row">
-          <span class="lbl">X-ray opacity <b id="valXrayOpacity">60</b></span>
-          <input type="range" id="xrayOpacity" min="0" max="100" step="1" value="60">
+          <span class="lbl">Seed opacity <b id="valSeedOpacity">70</b></span>
+          <input type="range" id="seedOpacity" min="0" max="100" step="1" value="70">
         </label>
 
         <div class="slider-row">
-          <span class="lbl"><span>Blend mode</span></span>
-          <select id="blendMode" class="select">
-            <option value="normal">Normal</option>
-            <option value="screen" selected>Screen</option>
+          <span class="lbl"><span>Seed blend mode</span></span>
+          <select id="seedBlend" class="select">
+            <option value="normal" selected>Normal</option>
+            <option value="screen">Screen</option>
             <option value="multiply">Multiply</option>
             <option value="overlay">Overlay</option>
-            <option value="hard-light">Hard Light</option>
             <option value="soft-light">Soft Light</option>
+            <option value="hard-light">Hard Light</option>
+            <option value="lighten">Lighten</option>
+            <option value="darken">Darken</option>
+            <option value="difference">Difference</option>
           </select>
         </div>
+
+        <hr class="div">
+
+        <label class="slider-row">
+          <span class="lbl">Rotation <b id="valRotation">0°</b></span>
+          <input type="range" id="rotation" min="-180" max="180" step="1" value="0">
+        </label>
+
+        <label class="slider-row">
+          <span class="lbl">Scale <b id="valScale">100%</b></span>
+          <input type="range" id="scale" min="20" max="200" step="1" value="100">
+        </label>
+
+        <label class="slider-row">
+          <span class="lbl">Position X <b id="valPosX">50%</b></span>
+          <input type="range" id="posX" min="0" max="100" step="1" value="50">
+        </label>
+
+        <label class="slider-row">
+          <span class="lbl">Position Y <b id="valPosY">50%</b></span>
+          <input type="range" id="posY" min="0" max="100" step="1" value="50">
+        </label>
 
         <hr class="div">
 
@@ -494,11 +514,24 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
         </div>
 
         <button class="btn accent" id="editShapeBtn" style="margin-bottom:9px;">✎ Edit Seed Shape</button>
-        <button class="btn ghost" id="resetShapeBtn">Reset Shape</button>
+        <div class="btn-row">
+          <button class="btn ghost" id="resetShapeBtn">Reset Shape</button>
+          <button class="btn ghost" id="resetTransformBtn">Reset Transform</button>
+        </div>
       </div>
 
       <div class="card">
-        <h3>X-ray Processing</h3>
+        <h3>X-ray processing</h3>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="showXray" checked>
+          <span>Show X-ray layer (bottom)</span>
+        </label>
+
+        <label class="slider-row">
+          <span class="lbl">X-ray opacity <b id="valXrayOpacity">100</b></span>
+          <input type="range" id="xrayOpacity" min="0" max="100" step="1" value="100">
+        </label>
 
         <label class="slider-row">
           <span class="lbl">X-ray intensity <b id="valIntensity">55</b></span>
@@ -540,7 +573,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
         <h3>Export</h3>
         <button class="btn accent" id="downloadBtn" disabled>Download composite PNG</button>
         <p class="hint" style="margin-top:10px;">
-          Renders seed + X-ray at full composite resolution (up to 2000 px).
+          Renders seed + X-ray at full resolution (up to 2000 px).
         </p>
       </div>
 
@@ -561,8 +594,8 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   </main>
 
   <footer class="footer">
-    <strong>PIPELINE</strong> · seed.png mesh-warp → grayscale → CLAHE → unsharp → multi-layer ghost warp →
-    edge glow → tone curve → vignette → grain → composite with seed.<br>
+    <strong>PIPELINE</strong> · seed mesh-warp + rotate/scale/translate → composited over X-ray →
+    grayscale → CLAHE → unsharp → ghost warp → edge glow → tone curve → vignette → grain.<br>
     <strong>NOTICE</strong> · Simulated visualization only. Not a radiograph. No internal structure is revealed.
   </footer>
 </div>
@@ -576,11 +609,11 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   /* ============================================================
      CONSTANTS
      ============================================================ */
-  const PREVIEW_MAX = 600;   // settled preview
-  const FAST_MAX    = 300;   // during slider / handle drag
-  const FULL_MAX    = 2000;  // download composite
-
+  const PREVIEW_MAX = 600;
+  const FAST_MAX    = 300;
+  const FULL_MAX    = 2000;
   const SEED_URL    = './seed.png';
+  const SEED_FIT    = 0.8;   // base seed occupies 80% of image before scale
 
   /* ============================================================
      STATE
@@ -604,24 +637,35 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       grain     : 35
     },
 
-    // ---- seed layer ----
-    seed        : null,
-    seedLoaded  : false,
-    seedCache   : null,
-    seedDirty   : true,
+    /* ---- seed ---- */
+    seed       : null,
+    seedLoaded : false,
 
-    // ---- composition ----
-    showSeed     : true,
-    showXray     : true,
-    xrayOpacity  : 0.6,
-    xrayBlend    : 'screen',
+    /* ---- layer appearance ---- */
+    showSeed    : true,
+    showXray    : true,
+    xrayOpacity : 1.0,
+    seedOpacity : 0.7,
+    seedBlend   : 'normal',
 
-    // ---- control points ----
-    gridSize      : 3,
-    ctrlPoints    : [],
-    activePoint   : -1,
-    draggingCtrl  : false,
-    editingShape  : false
+    /* ---- seed transform (applied AFTER mesh warp) ---- */
+    seedCenterX : 0.5,
+    seedCenterY : 0.5,
+    seedScale   : 1.0,
+    seedRotation: 0,
+
+    /* ---- mesh ---- */
+    gridSize  : 3,
+    ctrlPoints: [],
+    activePoint: -1,
+
+    /* ---- edit mode ---- */
+    editingShape: false,
+    dragMode    : null,     // 'point' | 'seed' | null
+    dragStart   : null,
+
+    /* ---- caches ---- */
+    xrayCache : {}          // key -> canvas
   };
 
   /* ============================================================
@@ -654,18 +698,32 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
     aiPill       : $('aiPill'),
     toast        : $('toast'),
 
-    // seed layer controls
-    seedThumb    : $('seedThumb'),
+    /* seed panel */
+    seedPill        : $('seedPill'),
+    seedThumb       : $('seedThumb'),
     seedThumbCanvas : $('seedThumbCanvas'),
-    seedStatus   : $('seedStatus'),
-    showSeed     : $('showSeed'),
-    showXray     : $('showXray'),
-    xrayOpacity  : $('xrayOpacity'),
-    valXrayOpacity: $('valXrayOpacity'),
-    blendMode    : $('blendMode'),
-    gridSize     : $('gridSize'),
-    editShapeBtn : $('editShapeBtn'),
-    resetShapeBtn: $('resetShapeBtn')
+    seedStatus      : $('seedStatus'),
+    showSeed        : $('showSeed'),
+    seedOpacity     : $('seedOpacity'),
+    valSeedOpacity  : $('valSeedOpacity'),
+    seedBlend       : $('seedBlend'),
+    rotation        : $('rotation'),
+    valRotation     : $('valRotation'),
+    scale           : $('scale'),
+    valScale        : $('valScale'),
+    posX            : $('posX'),
+    valPosX         : $('valPosX'),
+    posY            : $('posY'),
+    valPosY         : $('valPosY'),
+    gridSize        : $('gridSize'),
+    editShapeBtn    : $('editShapeBtn'),
+    resetShapeBtn   : $('resetShapeBtn'),
+    resetTransformBtn: $('resetTransformBtn'),
+
+    /* x-ray panel */
+    showXray       : $('showXray'),
+    xrayOpacity    : $('xrayOpacity'),
+    valXrayOpacity : $('valXrayOpacity')
   };
 
   /* ============================================================
@@ -674,6 +732,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const yieldTick = () => new Promise((r) => setTimeout(r, 0));
   const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const DEG = Math.PI / 180;
 
   let toastTimer = null;
   function toast(msg) {
@@ -697,10 +756,9 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   }
 
   /* ============================================================
-     ENGINE BOOTSTRAP (OpenCV.js)
+     ENGINE BOOTSTRAP
      ============================================================ */
   let cvPollCount = 0;
-
   window.onOpenCvLoaded = function () {
     if (typeof cv === 'undefined') { markEngine(false); return; }
     if (cv.Mat) { markEngine(true); return; }
@@ -739,11 +797,12 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
         state.seed = img;
         state.seedLoaded = true;
         initCtrlPoints(state.gridSize);
-        state.seedDirty = true;
         drawSeedThumb();
         els.seedThumb.classList.add('loaded');
         els.seedStatus.classList.remove('error');
         els.seedStatus.textContent = '';
+        els.seedPill.textContent = 'loaded';
+        els.seedPill.classList.add('on');
         resolve(true);
         if (state.hasImage) scheduleRender(false);
       };
@@ -752,6 +811,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
         state.seedLoaded = false;
         els.seedStatus.classList.add('error');
         els.seedStatus.innerHTML = 'seed.png not found at <code>./seed.png</code><br>Place it next to index.html';
+        els.seedPill.textContent = 'missing';
         resolve(false);
       };
       img.src = SEED_URL;
@@ -771,7 +831,48 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   }
 
   /* ============================================================
-     CONTROL POINTS
+     TRANSFORM: seed-local (0..1) ↔ image pixels
+     ============================================================ */
+  function getSeedBaseSize(W, H) {
+    if (!state.seed) return { baseW: W * SEED_FIT, baseH: H * SEED_FIT };
+    const sa = state.seed.width / state.seed.height;
+    const ia = W / H;
+    const maxW = W * SEED_FIT, maxH = H * SEED_FIT;
+    let baseW, baseH;
+    if (sa > ia) { baseW = maxW; baseH = maxW / sa; }
+    else         { baseH = maxH; baseW = maxH * sa; }
+    return { baseW, baseH };
+  }
+
+  function ctrlToImage(p, W, H) {
+    const { baseW, baseH } = getSeedBaseSize(W, H);
+    const sw = baseW * state.seedScale;
+    const sh = baseH * state.seedScale;
+    const dx = (p.x - 0.5) * sw;
+    const dy = (p.y - 0.5) * sh;
+    const rad = state.seedRotation * DEG;
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    return {
+      x: state.seedCenterX * W + dx * cos - dy * sin,
+      y: state.seedCenterY * H + dx * sin + dy * cos
+    };
+  }
+
+  function imageToCtrl(ix, iy, W, H) {
+    const { baseW, baseH } = getSeedBaseSize(W, H);
+    const sw = baseW * state.seedScale;
+    const sh = baseH * state.seedScale;
+    const rx = ix - state.seedCenterX * W;
+    const ry = iy - state.seedCenterY * H;
+    const rad = -state.seedRotation * DEG;
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    const dx = rx * cos - ry * sin;
+    const dy = rx * sin + ry * cos;
+    return { x: dx / sw + 0.5, y: dy / sh + 0.5 };
+  }
+
+  /* ============================================================
+     MESH
      ============================================================ */
   function initCtrlPoints(n) {
     state.gridSize = n;
@@ -784,18 +885,13 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
         });
       }
     }
-    state.seedDirty = true;
   }
 
-  /* ============================================================
-     MESH WARP OF SEED
-     ============================================================ */
-  function warpSeedCanvas(targetW, targetH) {
-    const seed = state.seed;
-    if (!seed) return null;
+  function warpSeedCanvas(W, H) {
+    if (!state.seed) return null;
     const N = state.gridSize;
     const pts = state.ctrlPoints;
-    const out = makeCanvas(targetW, targetH);
+    const out = makeCanvas(W, H);
     const ctx = out.getContext('2d');
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -810,18 +906,18 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
         const u0 = cx / (N - 1), u1 = (cx + 1) / (N - 1);
         const v0 = cy / (N - 1), v1 = (cy + 1) / (N - 1);
 
-        const s00 = { x: u0 * seed.width, y: v0 * seed.height };
-        const s10 = { x: u1 * seed.width, y: v0 * seed.height };
-        const s01 = { x: u0 * seed.width, y: v1 * seed.height };
-        const s11 = { x: u1 * seed.width, y: v1 * seed.height };
+        const s00 = { x: u0 * state.seed.width, y: v0 * state.seed.height };
+        const s10 = { x: u1 * state.seed.width, y: v0 * state.seed.height };
+        const s01 = { x: u0 * state.seed.width, y: v1 * state.seed.height };
+        const s11 = { x: u1 * state.seed.width, y: v1 * state.seed.height };
 
-        const d00 = { x: pts[i00].x * targetW, y: pts[i00].y * targetH };
-        const d10 = { x: pts[i10].x * targetW, y: pts[i10].y * targetH };
-        const d01 = { x: pts[i01].x * targetW, y: pts[i01].y * targetH };
-        const d11 = { x: pts[i11].x * targetW, y: pts[i11].y * targetH };
+        const d00 = ctrlToImage(pts[i00], W, H);
+        const d10 = ctrlToImage(pts[i10], W, H);
+        const d01 = ctrlToImage(pts[i01], W, H);
+        const d11 = ctrlToImage(pts[i11], W, H);
 
-        drawTriangle(ctx, seed, s00, s10, s01, d00, d10, d01);
-        drawTriangle(ctx, seed, s10, s11, s01, d10, d11, d01);
+        drawTriangle(ctx, state.seed, s00, s10, s01, d00, d10, d01);
+        drawTriangle(ctx, state.seed, s10, s11, s01, d10, d11, d01);
       }
     }
     return out;
@@ -896,7 +992,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       state.fast = fitCanvas(img, FAST_MAX);
       state.full = fitCanvas(img, FULL_MAX);
       state.hasImage = true;
-      state.seedDirty = true;
+      state.xrayCache = {};
 
       els.fileName.textContent = file.name || 'image';
       els.fileMeta.textContent =
@@ -911,14 +1007,12 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       els.compare.style.aspectRatio = `${state.prev.width} / ${state.prev.height}`;
       setSplit(50);
 
-      // Set overlay size up front
       els.ctrlOverlay.width  = state.prev.width;
       els.ctrlOverlay.height = state.prev.height;
 
       autoTune(true);
       await renderComposite(false);
 
-      // exit edit mode if it was on
       if (state.editingShape) setEditingShape(false);
     } catch (err) {
       console.error(err);
@@ -927,7 +1021,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   }
 
   /* ============================================================
-     BOX BLUR HELPER (fallback only)
+     BOX BLUR + GHOST WARP (fallback)
      ============================================================ */
   function boxBlur(src, w, h, r) {
     const d = 2 * r + 1;
@@ -999,7 +1093,6 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
 
     try {
       cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
-
       clahe = new cv.CLAHE(2.6, new cv.Size(8, 8));
       clahe.apply(gray, eq);
 
@@ -1017,8 +1110,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       const dist = p.distort / 100;
 
       const buildMap = (scale, phase, amp) => {
-        const mx = new Float32Array(N);
-        const my = new Float32Array(N);
+        const mx = new Float32Array(N), my = new Float32Array(N);
         for (let y = 0; y < H; y++) {
           const row = y * W;
           for (let x = 0; x < W; x++) {
@@ -1053,12 +1145,9 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       g2b = new cv.Mat();
       cv.GaussianBlur(g2, g2b, new cv.Size(0, 0), 2.2, 0, cv.BORDER_DEFAULT);
 
-      invMain = new cv.Mat();
-      cv.bitwise_not(detail, invMain);
-      invG1 = new cv.Mat();
-      cv.bitwise_not(g1b, invG1);
-      invG2 = new cv.Mat();
-      cv.bitwise_not(g2b, invG2);
+      invMain = new cv.Mat(); cv.bitwise_not(detail, invMain);
+      invG1   = new cv.Mat(); cv.bitwise_not(g1b, invG1);
+      invG2   = new cv.Mat(); cv.bitwise_not(g2b, invG2);
 
       const wMain = 0.50 + (p.intensity / 100) * 0.30;
       const wG1   = 0.28;
@@ -1076,11 +1165,9 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
 
       rgba = new cv.Mat();
       cv.cvtColor(out, rgba, cv.COLOR_GRAY2RGBA);
-
       const canvas = makeCanvas(W, H);
       cv.imshow(canvas, rgba);
       applyPost(canvas, p);
-
       return canvas;
     } finally {
       if (clahe) clahe.delete();
@@ -1091,14 +1178,13 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   }
 
   /* ============================================================
-     FALLBACK PIPELINE — chunked, yields, no long tasks
+     FALLBACK PIPELINE — chunked with yields
      ============================================================ */
   async function fallbackProcess(srcCanvas, p) {
     const w = srcCanvas.width, h = srcCanvas.height, n = w * h;
     const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
     const srcData = sctx.getImageData(0, 0, w, h).data;
 
-    // grayscale
     const gray = new Float32Array(n);
     for (let i = 0, j = 0; i < n; i++, j += 4) {
       gray[i] = 0.299 * srcData[j] + 0.587 * srcData[j + 1] + 0.114 * srcData[j + 2];
@@ -1150,9 +1236,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
     const od = outData.data;
 
     const wMain = 0.50 + (p.intensity / 100) * 0.30;
-    const wG1   = 0.28;
-    const wG2   = 0.16;
-    const wEdge = (p.intensity / 100) * 1.70;
+    const wG1 = 0.28, wG2 = 0.16, wEdge = (p.intensity / 100) * 1.70;
     const toneAlpha = 0.78 + (p.contrast / 100) * 0.9;
     const toneBeta  = (p.brightness - 50) * 2.2;
     const grainAmt  = (p.grain / 100) * 26;
@@ -1176,9 +1260,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
         const dx = x - cxm;
         const r = Math.sqrt(dx * dx + dy * dy) * invMaxR;
         v *= 1 - 0.35 * r * r;
-
         if (grainAmt > 0.5) v += (Math.random() - 0.5) * grainAmt;
-
         v = v < 0 ? 0 : v > 255 ? 255 : v;
 
         const j = i * 4;
@@ -1191,9 +1273,6 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
     return outCanvas;
   }
 
-  /* ============================================================
-     POST-PROCESS (grain + vignette) for OpenCV path
-     ============================================================ */
   function applyPost(canvas, p) {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const w = canvas.width, h = canvas.height;
@@ -1220,15 +1299,26 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
     ctx.putImageData(img, 0, 0);
   }
 
-  /* ============================================================
-     ENGINE DISPATCH
-     ============================================================ */
   async function processCanvas(srcCanvas, params) {
     if (state.cvReady) {
       try { return cvProcess(srcCanvas, params); }
       catch (err) { console.error('OpenCV pipeline error:', err); }
     }
     return fallbackProcess(srcCanvas, params);
+  }
+
+  /* ============================================================
+     X-RAY CACHE
+     ============================================================ */
+  async function getXrayCanvas(srcCanvas, label) {
+    const p = state.params;
+    const key = `${label}|${srcCanvas.width}x${srcCanvas.height}|${p.intensity}|${p.brightness}|${p.contrast}|${p.detail}|${p.distort}|${p.grain}`;
+    if (state.xrayCache[key]) return state.xrayCache[key];
+    const canvas = await processCanvas(srcCanvas, p);
+    const keys = Object.keys(state.xrayCache);
+    if (keys.length > 8) delete state.xrayCache[keys[0]];
+    state.xrayCache[key] = canvas;
+    return canvas;
   }
 
   /* ============================================================
@@ -1240,7 +1330,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
 
   function scheduleRender(settle) {
     clearTimeout(settleTimer);
-    settleTimer = setTimeout(() => renderComposite(!settle), settle ? 240 : 120);
+    settleTimer = setTimeout(() => renderComposite(!settle), settle ? 240 : 110);
   }
 
   async function renderComposite(fast) {
@@ -1253,33 +1343,35 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       const W = state.prev.width;
       const H = state.prev.height;
 
-      /* --- 1. warp seed at preview resolution --------------------- */
-      if (state.showSeed && state.seed && (state.seedDirty || !state.seedCache)) {
-        state.seedCache = warpSeedCanvas(W, H);
-        state.seedDirty = false;
-      }
-
-      /* --- 2. process X-ray --------------------------------------- */
+      /* 1. X-ray (bottom) ------------------------------------------ */
       let xrayCanvas = null;
-      const xrayNeeded = state.showXray && !state.editingShape;
-      if (xrayNeeded) {
+      if (state.showXray) {
         const src = fast && state.fast ? state.fast : state.prev;
-        xrayCanvas = await processCanvas(src, state.params);
+        xrayCanvas = await getXrayCanvas(src, fast ? 'fast' : 'prev');
       }
 
-      /* --- 3. composite ------------------------------------------- */
+      /* 2. Warp seed (top) ----------------------------------------- */
+      let seedWarped = null;
+      if (state.showSeed && state.seed) {
+        seedWarped = warpSeedCanvas(W, H);
+      }
+
+      /* 3. Composite ---------------------------------------------- */
       const out = makeCanvas(W, H);
       const ctx = out.getContext('2d');
       ctx.fillStyle = '#05080d';
       ctx.fillRect(0, 0, W, H);
 
-      if (state.showSeed && state.seedCache) {
-        ctx.drawImage(state.seedCache, 0, 0);
-      }
-      if (xrayNeeded && xrayCanvas) {
+      if (xrayCanvas) {
         ctx.globalAlpha = state.xrayOpacity;
-        ctx.globalCompositeOperation = state.xrayBlend;
         ctx.drawImage(xrayCanvas, 0, 0, W, H);
+        ctx.globalAlpha = 1;
+      }
+
+      if (seedWarped) {
+        ctx.globalAlpha = state.seedOpacity;
+        ctx.globalCompositeOperation = state.seedBlend;
+        ctx.drawImage(seedWarped, 0, 0);
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
       }
@@ -1287,7 +1379,6 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       drawInto(els.procCanvas, out);
       drawInto(els.cmpAfter, out);
 
-      /* --- 4. overlay sizing -------------------------------------- */
       if (els.ctrlOverlay.width !== W || els.ctrlOverlay.height !== H) {
         els.ctrlOverlay.width  = W;
         els.ctrlOverlay.height = H;
@@ -1308,119 +1399,303 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   }
 
   /* ============================================================
-     CONTROL-POINT OVERLAY
+     CONTROL OVERLAY
      ============================================================ */
   function drawCtrlOverlay() {
     const overlay = els.ctrlOverlay;
     if (!overlay.width || !overlay.height) return;
+    const W = overlay.width, H = overlay.height;
     const ctx = overlay.getContext('2d');
-    ctx.clearRect(0, 0, overlay.width, overlay.height);
+    ctx.clearRect(0, 0, W, H);
+
+    // soft dim so handles pop
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(0, 0, W, H);
+
+    if (!state.seed) return;
 
     const N = state.gridSize;
     const pts = state.ctrlPoints;
-    const W = overlay.width, H = overlay.height;
+    const imgPts = pts.map((p) => ctrlToImage(p, W, H));
 
     // grid lines
-    ctx.strokeStyle = 'rgba(53, 224, 255, 0.45)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(53,224,255,0.45)';
+    ctx.lineWidth = Math.max(1, W / 600);
     for (let cy = 0; cy < N; cy++) {
       for (let cx = 0; cx < N - 1; cx++) {
-        const p1 = pts[cy * N + cx];
-        const p2 = pts[cy * N + cx + 1];
-        ctx.beginPath();
-        ctx.moveTo(p1.x * W, p1.y * H);
-        ctx.lineTo(p2.x * W, p2.y * H);
-        ctx.stroke();
+        const a = imgPts[cy * N + cx];
+        const b = imgPts[cy * N + cx + 1];
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       }
     }
     for (let cx = 0; cx < N; cx++) {
       for (let cy = 0; cy < N - 1; cy++) {
-        const p1 = pts[cy * N + cx];
-        const p2 = pts[(cy + 1) * N + cx];
-        ctx.beginPath();
-        ctx.moveTo(p1.x * W, p1.y * H);
-        ctx.lineTo(p2.x * W, p2.y * H);
-        ctx.stroke();
+        const a = imgPts[cy * N + cx];
+        const b = imgPts[(cy + 1) * N + cx];
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       }
     }
 
     // handles
-    pts.forEach((p, idx) => {
-      const px = p.x * W, py = p.y * H;
+    const hr = Math.max(6, W / 100);
+    imgPts.forEach((p, idx) => {
       const active = idx === state.activePoint;
       ctx.beginPath();
-      ctx.arc(px, py, active ? 11 : 8, 0, Math.PI * 2);
-      ctx.fillStyle = active ? '#ffffff' : 'rgba(53, 224, 255, 0.85)';
+      ctx.arc(p.x, p.y, active ? hr * 1.4 : hr, 0, Math.PI * 2);
+      ctx.fillStyle = active ? '#ffffff' : 'rgba(53,224,255,0.9)';
       ctx.fill();
       ctx.lineWidth = active ? 2.5 : 1.5;
-      ctx.strokeStyle = active ? '#35e0ff' : 'rgba(255,255,255,0.8)';
+      ctx.strokeStyle = active ? '#35e0ff' : 'rgba(255,255,255,0.85)';
       ctx.stroke();
     });
+
+    // center handle (drag to move whole seed)
+    const cx = state.seedCenterX * W;
+    const cyy = state.seedCenterY * H;
+    ctx.beginPath();
+    ctx.arc(cx, cyy, hr * 0.9, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,200,100,0.9)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffc861';
+    ctx.stroke();
   }
 
-  function bindCtrlOverlay() {
-    const overlay = els.ctrlOverlay;
+  /* ============================================================
+     EDIT MODE
+     ============================================================ */
+  function setEditingShape(on) {
+    if (on) {
+      if (!state.seedLoaded) { toast('seed.png is not loaded.'); return; }
+      if (!state.showSeed) {
+        state.showSeed = true;
+        els.showSeed.checked = true;
+      }
+    }
+    state.editingShape = on;
+    els.ctrlOverlay.hidden = !on;
+    els.editShapeBtn.textContent = on ? '✓ Done Editing' : '✎ Edit Seed Shape';
+    els.editShapeBtn.classList.toggle('accent', on);
+    document.body.classList.toggle('editing-shape', on);
 
-    overlay.addEventListener('pointerdown', (e) => {
-      if (!state.editingShape) return;
-      const rect = overlay.getBoundingClientRect();
+    if (on && state.prev) {
+      els.ctrlOverlay.width  = state.prev.width;
+      els.ctrlOverlay.height = state.prev.height;
+      drawCtrlOverlay();
+      toast('Drag a cyan handle to reshape · drag the amber dot to move the seed.');
+    }
+    renderComposite(false);
+  }
+
+  /* ============================================================
+     POINTER HANDLERS (edit overlay)
+     ============================================================ */
+  function bindCtrlOverlay() {
+    const ov = els.ctrlOverlay;
+
+    ov.addEventListener('pointerdown', (e) => {
+      if (!state.editingShape || !state.seed) return;
+      const rect = ov.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
 
-      const mx = (e.clientX - rect.left) / rect.width;
-      const my = (e.clientY - rect.top) / rect.height;
-      const thresholdPx = 20;
+      const sX = ov.width / rect.width;
+      const sY = ov.height / rect.height;
+      const mx = (e.clientX - rect.left) * sX;
+      const my = (e.clientY - rect.top)  * sY;
 
+      // hit-test control points first
       let bestIdx = -1, bestDist = Infinity;
       state.ctrlPoints.forEach((p, idx) => {
-        const dx = (p.x - mx) * rect.width;
-        const dy = (p.y - my) * rect.height;
-        const dist = Math.hypot(dx, dy);
-        if (dist < thresholdPx && dist < bestDist) {
-          bestDist = dist;
-          bestIdx = idx;
-        }
+        const ip = ctrlToImage(p, ov.width, ov.height);
+        const d = Math.hypot(ip.x - mx, ip.y - my);
+        if (d < bestDist) { bestDist = d; bestIdx = idx; }
       });
+      const threshold = Math.max(18, ov.width / 40);
 
-      if (bestIdx >= 0) {
+      if (bestIdx >= 0 && bestDist < threshold) {
         state.activePoint = bestIdx;
-        state.draggingCtrl = true;
-        try { overlay.setPointerCapture(e.pointerId); } catch (err) {}
+        state.dragMode = 'point';
+        try { ov.setPointerCapture(e.pointerId); } catch (err) {}
         drawCtrlOverlay();
-        e.preventDefault();
+      } else {
+        // drag whole seed
+        state.activePoint = -1;
+        state.dragMode = 'seed';
+        state.dragStart = {
+          centerX: state.seedCenterX,
+          centerY: state.seedCenterY,
+          mx, my
+        };
+        try { ov.setPointerCapture(e.pointerId); } catch (err) {}
       }
+      e.preventDefault();
     });
 
-    overlay.addEventListener('pointermove', (e) => {
-      if (!state.draggingCtrl || state.activePoint < 0) return;
-      const rect = overlay.getBoundingClientRect();
-      const mx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
-      const my = clamp((e.clientY - rect.top) / rect.height, 0, 1);
-      state.ctrlPoints[state.activePoint] = { x: mx, y: my };
-      state.seedDirty = true;
-      // fast render during drag
-      clearTimeout(settleTimer);
-      renderComposite(true);
-      drawCtrlOverlay();
+    ov.addEventListener('pointermove', (e) => {
+      if (!state.editingShape || !state.dragMode) return;
+      const rect = ov.getBoundingClientRect();
+      const sX = ov.width / rect.width;
+      const sY = ov.height / rect.height;
+      const mx = (e.clientX - rect.left) * sX;
+      const my = (e.clientY - rect.top)  * sY;
+
+      if (state.dragMode === 'point' && state.activePoint >= 0) {
+        const ctrl = imageToCtrl(mx, my, ov.width, ov.height);
+        state.ctrlPoints[state.activePoint] = { x: ctrl.x, y: ctrl.y };
+        clearTimeout(settleTimer);
+        renderComposite(true);
+        drawCtrlOverlay();
+      } else if (state.dragMode === 'seed' && state.dragStart) {
+        const dx = (mx - state.dragStart.mx) / ov.width;
+        const dy = (my - state.dragStart.my) / ov.height;
+        state.seedCenterX = clamp(state.dragStart.centerX + dx, 0, 1);
+        state.seedCenterY = clamp(state.dragStart.centerY + dy, 0, 1);
+        syncTransformSliders();
+        clearTimeout(settleTimer);
+        renderComposite(true);
+        drawCtrlOverlay();
+      }
       e.preventDefault();
     });
 
     const endDrag = (e) => {
-      if (!state.draggingCtrl) return;
-      state.draggingCtrl = false;
+      if (!state.dragMode) return;
+      state.dragMode = null;
+      state.dragStart = null;
       state.activePoint = -1;
-      try { overlay.releasePointerCapture(e.pointerId); } catch (err) {}
+      try { ov.releasePointerCapture(e.pointerId); } catch (err) {}
       drawCtrlOverlay();
       scheduleRender(false);
     };
-    overlay.addEventListener('pointerup', endDrag);
-    overlay.addEventListener('pointercancel', endDrag);
-    overlay.addEventListener('pointerleave', endDrag);
+    ov.addEventListener('pointerup', endDrag);
+    ov.addEventListener('pointercancel', endDrag);
+    document.addEventListener('pointerup', (e) => {
+      if (state.dragMode) endDrag(e);
+    });
   }
 
   /* ============================================================
-     PARAM SLIDERS
+     TRANSFORM SLIDERS
      ============================================================ */
-  const SLIDERS = [
+  function syncTransformSliders() {
+    els.rotation.value = Math.round(state.seedRotation);
+    els.valRotation.textContent = Math.round(state.seedRotation) + '°';
+    els.scale.value = Math.round(state.seedScale * 100);
+    els.valScale.textContent = Math.round(state.seedScale * 100) + '%';
+    els.posX.value = Math.round(state.seedCenterX * 100);
+    els.valPosX.textContent = Math.round(state.seedCenterX * 100) + '%';
+    els.posY.value = Math.round(state.seedCenterY * 100);
+    els.valPosY.textContent = Math.round(state.seedCenterY * 100) + '%';
+  }
+
+  function bindTransformSliders() {
+    els.rotation.addEventListener('input', () => {
+      state.seedRotation = Number(els.rotation.value);
+      els.valRotation.textContent = state.seedRotation + '°';
+      clearTimeout(settleTimer);
+      renderComposite(true);
+      if (state.editingShape) drawCtrlOverlay();
+    });
+    els.rotation.addEventListener('change', () => renderComposite(false));
+
+    els.scale.addEventListener('input', () => {
+      state.seedScale = Number(els.scale.value) / 100;
+      els.valScale.textContent = Math.round(state.seedScale * 100) + '%';
+      clearTimeout(settleTimer);
+      renderComposite(true);
+      if (state.editingShape) drawCtrlOverlay();
+    });
+    els.scale.addEventListener('change', () => renderComposite(false));
+
+    els.posX.addEventListener('input', () => {
+      state.seedCenterX = Number(els.posX.value) / 100;
+      els.valPosX.textContent = Math.round(state.seedCenterX * 100) + '%';
+      clearTimeout(settleTimer);
+      renderComposite(true);
+      if (state.editingShape) drawCtrlOverlay();
+    });
+    els.posX.addEventListener('change', () => renderComposite(false));
+
+    els.posY.addEventListener('input', () => {
+      state.seedCenterY = Number(els.posY.value) / 100;
+      els.valPosY.textContent = Math.round(state.seedCenterY * 100) + '%';
+      clearTimeout(settleTimer);
+      renderComposite(true);
+      if (state.editingShape) drawCtrlOverlay();
+    });
+    els.posY.addEventListener('change', () => renderComposite(false));
+  }
+
+  /* ============================================================
+     LAYER CONTROLS
+     ============================================================ */
+  function bindLayerControls() {
+    els.showSeed.addEventListener('change', (e) => {
+      state.showSeed = e.target.checked;
+      renderComposite(false);
+    });
+    els.showXray.addEventListener('change', (e) => {
+      state.showXray = e.target.checked;
+      renderComposite(false);
+    });
+    els.seedOpacity.addEventListener('input', (e) => {
+      state.seedOpacity = Number(e.target.value) / 100;
+      els.valSeedOpacity.textContent = e.target.value;
+      clearTimeout(settleTimer);
+      renderComposite(true);
+    });
+    els.seedOpacity.addEventListener('change', () => renderComposite(false));
+    els.seedBlend.addEventListener('change', (e) => {
+      state.seedBlend = e.target.value;
+      renderComposite(false);
+    });
+    els.xrayOpacity.addEventListener('input', (e) => {
+      state.xrayOpacity = Number(e.target.value) / 100;
+      els.valXrayOpacity.textContent = e.target.value;
+      clearTimeout(settleTimer);
+      renderComposite(true);
+    });
+    els.xrayOpacity.addEventListener('change', () => renderComposite(false));
+
+    els.gridSize.addEventListener('change', (e) => {
+      const n = Number(e.target.value);
+      initCtrlPoints(n);
+      toast(`Control grid reset to ${n} × ${n}`);
+      renderComposite(false);
+      if (state.editingShape) {
+        els.ctrlOverlay.width  = state.prev ? state.prev.width  : 600;
+        els.ctrlOverlay.height = state.prev ? state.prev.height : 600;
+        drawCtrlOverlay();
+      }
+    });
+
+    els.editShapeBtn.addEventListener('click', () => {
+      setEditingShape(!state.editingShape);
+    });
+
+    els.resetShapeBtn.addEventListener('click', () => {
+      initCtrlPoints(state.gridSize);
+      renderComposite(false);
+      if (state.editingShape) drawCtrlOverlay();
+      toast('Seed mesh reset.');
+    });
+
+    els.resetTransformBtn.addEventListener('click', () => {
+      state.seedCenterX = 0.5;
+      state.seedCenterY = 0.5;
+      state.seedScale = 1.0;
+      state.seedRotation = 0;
+      syncTransformSliders();
+      renderComposite(false);
+      if (state.editingShape) drawCtrlOverlay();
+      toast('Transform reset (rotation, scale, position).');
+    });
+  }
+
+  /* ============================================================
+     X-RAY PARAM SLIDERS
+     ============================================================ */
+  const XRAY_SLIDERS = [
     { id: 'intensity',  key: 'intensity',  out: 'valIntensity'  },
     { id: 'brightness', key: 'brightness', out: 'valBrightness' },
     { id: 'contrast',   key: 'contrast',   out: 'valContrast'   },
@@ -1431,7 +1706,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
 
   function setParam(key, value) {
     state.params[key] = value;
-    const cfg = SLIDERS.find((s) => s.key === key);
+    const cfg = XRAY_SLIDERS.find((s) => s.key === key);
     if (!cfg) return;
     const input = $(cfg.id);
     const out   = $(cfg.out);
@@ -1439,16 +1714,15 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
     if (out)   out.textContent = value;
   }
 
-  function bindSliders() {
-    SLIDERS.forEach((cfg) => {
+  function bindXraySliders() {
+    XRAY_SLIDERS.forEach((cfg) => {
       const input = $(cfg.id);
       input.addEventListener('input', () => {
         setParam(cfg.key, Number(input.value));
-        state.seedDirty = false;    // params don't affect seed
-        scheduleRender(false);      // fast preview
+        scheduleRender(false);
       });
       input.addEventListener('change', () => {
-        scheduleRender(true);       // settle
+        scheduleRender(true);
       });
     });
   }
@@ -1485,19 +1759,16 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
      BEFORE / AFTER SLIDER
      ============================================================ */
   let draggingSplit = false;
-
   function setSplit(pct) {
     pct = clamp(pct, 0, 100);
     els.cmpAfter.style.clipPath = `inset(0 0 0 ${pct}%)`;
     els.cmpHandle.style.left = pct + '%';
   }
-
   function splitFromEvent(e) {
     const rect = els.compare.getBoundingClientRect();
     if (!rect.width) return;
     setSplit(((e.clientX - rect.left) / rect.width) * 100);
   }
-
   function bindCompare() {
     els.compare.addEventListener('pointerdown', (e) => {
       if (!state.hasImage) return;
@@ -1525,26 +1796,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   }
 
   /* ============================================================
-     EDIT MODE TOGGLE
-     ============================================================ */
-  function setEditingShape(on) {
-    state.editingShape = on;
-    els.ctrlOverlay.hidden = !on;
-    els.editShapeBtn.textContent = on ? '✓ Done Editing' : '✎ Edit Seed Shape';
-    els.editShapeBtn.classList.toggle('accent', on);
-    document.body.classList.toggle('editing-shape', on);
-    if (on && state.seed) {
-      // make sure overlay has proper size for editing
-      els.ctrlOverlay.width  = state.prev ? state.prev.width  : 600;
-      els.ctrlOverlay.height = state.prev ? state.prev.height : 600;
-      drawCtrlOverlay();
-      toast('Drag the handles to warp the seed shape.');
-    }
-    renderComposite(false);
-  }
-
-  /* ============================================================
-     DOWNLOAD — full composite at high res
+     DOWNLOAD
      ============================================================ */
   async function download() {
     if (!state.hasImage || !state.full) return;
@@ -1555,31 +1807,29 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
     await yieldTick();
 
     try {
-      const W = state.full.width;
-      const H = state.full.height;
+      const W = state.full.width, H = state.full.height;
 
-      // X-ray at full res
       let xrayCanvas = null;
-      if (state.showXray && !state.editingShape) {
-        xrayCanvas = await processCanvas(state.full, state.params);
+      if (state.showXray) {
+        xrayCanvas = await getXrayCanvas(state.full, 'full');
       }
 
-      // seed warp at full res
-      let seedWarped = null;
-      if (state.showSeed && state.seed) {
-        seedWarped = warpSeedCanvas(W, H);
-      }
+      const seedWarped = (state.showSeed && state.seed) ? warpSeedCanvas(W, H) : null;
 
-      // composite
       const out = makeCanvas(W, H);
       const ctx = out.getContext('2d');
       ctx.fillStyle = '#05080d';
       ctx.fillRect(0, 0, W, H);
-      if (seedWarped) ctx.drawImage(seedWarped, 0, 0);
+
       if (xrayCanvas) {
         ctx.globalAlpha = state.xrayOpacity;
-        ctx.globalCompositeOperation = state.xrayBlend;
         ctx.drawImage(xrayCanvas, 0, 0, W, H);
+        ctx.globalAlpha = 1;
+      }
+      if (seedWarped) {
+        ctx.globalAlpha = state.seedOpacity;
+        ctx.globalCompositeOperation = state.seedBlend;
+        ctx.drawImage(seedWarped, 0, 0);
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
       }
@@ -1609,7 +1859,6 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
      ============================================================ */
   function bindFileInput() {
     els.browseBtn.addEventListener('click', () => els.fileInput.click());
-
     els.fileInput.addEventListener('change', (e) => {
       const f = e.target.files && e.target.files[0];
       if (f) handleFile(f);
@@ -1647,8 +1896,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
     state.fast = null;
     state.full = null;
     state.fileName = 'rudraksha';
-    state.seedCache = null;
-    state.seedDirty = true;
+    state.xrayCache = {};
 
     if (state.editingShape) setEditingShape(false);
 
@@ -1672,7 +1920,6 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   const RudrakshaAI = {
     model: null,
     ready: false,
-
     async load(modelUrl) {
       if (!window.tf) throw new Error('TensorFlow.js is not loaded on this page.');
       this.model = await tf.loadLayersModel(modelUrl);
@@ -1682,33 +1929,27 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       els.aiBtn.disabled = false;
       return this.model;
     },
-
     enable() {
       if (!this.ready) throw new Error('No model loaded.');
       els.aiBtn.disabled = false;
       els.aiPill.textContent = 'loaded';
       els.aiPill.classList.add('on');
     },
-
     async run(canvas, opts = {}) {
       if (!this.ready) throw new Error('AI model not loaded.');
       const size = opts.size || 256;
-
       const input = tf.tidy(() => {
         const g = tf.browser.fromPixels(canvas, 1).toFloat().div(255.0);
         return tf.image.resizeBilinear(g, [size, size]).expandDims(0);
       });
-
       const prediction = this.model.predict(input);
       const up = tf.tidy(() => {
         const sq = prediction.squeeze([0]);
         const rs = tf.image.resizeBilinear(sq, [canvas.height, canvas.width]);
         return rs.clampByValue({ min: 0, max: 1 }).tile([1, 1, 3]);
       });
-
       const outCanvas = makeCanvas(canvas.width, canvas.height);
       await tf.browser.toPixels(up, outCanvas);
-
       input.dispose();
       prediction.dispose();
       up.dispose();
@@ -1718,63 +1959,10 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   window.RudrakshaAI = RudrakshaAI;
 
   /* ============================================================
-     BUTTON / LAYER WIRING
+     BUTTON WIRING
      ============================================================ */
-  function bindLayerControls() {
-    els.showSeed.addEventListener('change', (e) => {
-      state.showSeed = e.target.checked;
-      renderComposite(false);
-    });
-
-    els.showXray.addEventListener('change', (e) => {
-      state.showXray = e.target.checked;
-      renderComposite(false);
-    });
-
-    els.xrayOpacity.addEventListener('input', (e) => {
-      state.xrayOpacity = Number(e.target.value) / 100;
-      els.valXrayOpacity.textContent = e.target.value;
-      clearTimeout(settleTimer);
-      renderComposite(true);
-    });
-    els.xrayOpacity.addEventListener('change', () => renderComposite(false));
-
-    els.blendMode.addEventListener('change', (e) => {
-      state.xrayBlend = e.target.value;
-      renderComposite(false);
-    });
-
-    els.gridSize.addEventListener('change', (e) => {
-      const n = Number(e.target.value);
-      initCtrlPoints(n);
-      toast(`Control grid reset to ${n} × ${n}`);
-      renderComposite(false);
-      if (state.editingShape) {
-        els.ctrlOverlay.width  = state.prev ? state.prev.width  : 600;
-        els.ctrlOverlay.height = state.prev ? state.prev.height : 600;
-        drawCtrlOverlay();
-      }
-    });
-
-    els.editShapeBtn.addEventListener('click', () => {
-      if (!state.seedLoaded) { toast('seed.png is not loaded.'); return; }
-      setEditingShape(!state.editingShape);
-    });
-
-    els.resetShapeBtn.addEventListener('click', () => {
-      initCtrlPoints(state.gridSize);
-      renderComposite(false);
-      if (state.editingShape) {
-        els.ctrlOverlay.width  = state.prev ? state.prev.width  : 600;
-        els.ctrlOverlay.height = state.prev ? state.prev.height : 600;
-        drawCtrlOverlay();
-      }
-      toast('Seed shape reset.');
-    });
-  }
-
   function bindButtons() {
-    els.applyBtn.addEventListener('click', () => scheduleRender(true));
+    els.applyBtn.addEventListener('click', () => { state.xrayCache = {}; scheduleRender(true); });
     els.autoBtn.addEventListener('click', () => autoTune(false));
     els.downloadBtn.addEventListener('click', download);
     els.resetBtn.addEventListener('click', reset);
@@ -1805,22 +1993,26 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
      INIT
      ============================================================ */
   async function init() {
-    bindSliders();
+    bindXraySliders();
+    bindTransformSliders();
+    bindLayerControls();
     bindCompare();
     bindFileInput();
     bindButtons();
-    bindLayerControls();
     bindCtrlOverlay();
     setSplit(50);
-    SLIDERS.forEach((s) => setParam(s.key, state.params[s.key]));
 
-    // seed layer defaults
-    els.xrayOpacity.value = String(Math.round(state.xrayOpacity * 100));
-    els.valXrayOpacity.textContent = String(Math.round(state.xrayOpacity * 100));
-    els.blendMode.value = state.xrayBlend;
+    XRAY_SLIDERS.forEach((s) => setParam(s.key, state.params[s.key]));
     els.showSeed.checked = state.showSeed;
     els.showXray.checked = state.showXray;
+    els.seedOpacity.value = String(Math.round(state.seedOpacity * 100));
+    els.valSeedOpacity.textContent = String(Math.round(state.seedOpacity * 100));
+    els.seedBlend.value = state.seedBlend;
+    els.xrayOpacity.value = String(Math.round(state.xrayOpacity * 100));
+    els.valXrayOpacity.textContent = String(Math.round(state.xrayOpacity * 100));
     els.gridSize.value = String(state.gridSize);
+
+    syncTransformSliders();
 
     await loadSeed();
   }
