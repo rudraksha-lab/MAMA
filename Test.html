@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rudraksha X-Ray Lab — Layered Simulated Radiograph</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;}
+:root{
+  --bg:#060a10;--bg-soft:#0a1119;--panel:#0c1520;--panel-2:#101c2a;
+  --line:#1a2b3d;--line-soft:#14212f;--text:#d8e8f6;--muted:#7b95ad;
+  --accent:#35e0ff;--accent-2:#8b7cff;--ok:#3ce98b;--warn:#ffc861;--hot:#ff8a5b;
+  --radius:14px;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+html,body{margin:0;padding:0;}
+body{
+  min-height:100vh;color:var(--text);
+  font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-size:15px;line-height:1.5;
+  background:
+    radial-gradient(1100px 560px at 82% -12%,rgba(53,224,255,.11),transparent 62%),
+    radial-gradient(900px 520px at -5% 105%,rgba(139,124,255,.09),transparent 62%),
+    var(--bg);
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(53,224,255,.035) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(53,224,255,.035) 1px,transparent 1px);
+  background-size:46px 46px;
+  -webkit-mask-image:radial-gradient(circle at 50% 0%,#000 0%,transparent 78%);
+  mask-image:radial-gradient(circle at 50% 0%,#000 0%,transparent 78%);
+}
+h1,h2,h3,h4{margin:0;font-weight:650;letter-spacing:-.01em;}
+p{margin:0;}
+button,input,select{font:inherit;}
+
+.app{position:relative;z-index:1;}
+
+.topbar{
+  position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;
+  gap:18px;padding:13px 24px;background:rgba(6,10,16,.84);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:13px;min-width:0;}
+.brand-mark{
+  width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:11px;
+  border:1px solid #1d4d5d;
+  background:radial-gradient(circle at 30% 25%,#11414f,#071720 70%);
+  box-shadow:0 0 22px rgba(53,224,255,.18),inset 0 0 12px rgba(53,224,255,.14);
+  color:var(--accent);font-size:17px;
+}
+.brand h1{font-size:14px;letter-spacing:.16em;text-transform:uppercase;font-family:var(--mono);font-weight:600;color:#eaf7ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.brand p{font-size:11.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.engine{
+  display:flex;align-items:center;gap:9px;flex:none;padding:7px 13px 7px 11px;
+  border-radius:999px;border:1px solid var(--line);background:var(--panel);
+  font-family:var(--mono);font-size:11.5px;letter-spacing:.05em;color:var(--muted);
+  text-transform:uppercase;
+}
+.engine .dot{width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 10px currentColor;animation:pulse 1.2s ease-in-out infinite;color:var(--warn);}
+.engine.ready .dot{background:var(--ok);color:var(--ok);animation:none;}
+.engine.fallback .dot{background:var(--hot);color:var(--hot);animation:none;}
+.engine.ready{color:#a9f4cd;border-color:#1c4a37;}
+.engine.fallback{color:#ffc6ad;border-color:#57301f;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.28}}
+
+.disclaimer{
+  max-width:1500px;margin:16px auto 0;padding:11px 16px;
+  border:1px solid #4a3a17;border-left:3px solid var(--warn);border-radius:10px;
+  background:linear-gradient(90deg,rgba(255,200,97,.10),rgba(255,200,97,.02));
+  color:#f0d9a8;font-size:12.5px;line-height:1.55;
+}
+.disclaimer strong{color:#ffe0a3;}
+
+.layout{
+  max-width:1500px;margin:0 auto;padding:20px 24px 40px;
+  display:grid;grid-template-columns:minmax(0,1fr) 344px;gap:20px;align-items:start;
+}
+@media(max-width:1020px){.layout{grid-template-columns:1fr;padding:16px;}}
+
+.card{
+  background:linear-gradient(180deg,var(--panel),var(--bg-soft));
+  border:1px solid var(--line);border-radius:var(--radius);padding:16px;
+  box-shadow:0 18px 40px -28px rgba(0,0,0,.9);
+}
+.card>h3{
+  font-size:11.5px;text-transform:uppercase;letter-spacing:.14em;
+  font-family:var(--mono);color:var(--muted);font-weight:600;margin-bottom:13px;
+  display:flex;align-items:center;gap:8px;
+}
+.card>h3::before{content:"";width:3px;height:11px;border-radius:2px;background:linear-gradient(180deg,var(--accent),transparent);}
+
+.dropzone{
+  position:relative;min-height:420px;display:grid;place-items:center;
+  border:1.5px dashed #23445a;border-radius:var(--radius);
+  background:
+    radial-gradient(600px 300px at 50% 0%,rgba(53,224,255,.07),transparent 70%),
+    linear-gradient(180deg,#0b141e,#070d14);
+  transition:border-color .2s,background .2s,box-shadow .2s;
+  padding:34px 22px;text-align:center;
+}
+.dropzone.dragover{border-color:var(--accent);box-shadow:inset 0 0 60px rgba(53,224,255,.13),0 0 0 4px rgba(53,224,255,.07);}
+.dz-icon{font-size:34px;color:var(--accent);filter:drop-shadow(0 0 16px rgba(53,224,255,.55));margin-bottom:14px;}
+.dropzone h2{font-size:19px;margin-bottom:7px;color:#eaf7ff;}
+.dropzone p{color:var(--muted);font-size:13px;margin-bottom:20px;}
+
+.workspace[hidden],.dropzone[hidden]{display:none !important;}
+
+.stage{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media(max-width:720px){.stage{grid-template-columns:1fr;}}
+
+.stage-figure{
+  margin:0;border:1px solid var(--line);border-radius:12px;background:#070c13;
+  overflow:hidden;display:flex;flex-direction:column;
+}
+.stage-figure figcaption{
+  display:flex;align-items:center;gap:9px;padding:9px 12px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.11em;text-transform:uppercase;
+  color:var(--muted);border-bottom:1px solid var(--line-soft);
+  background:linear-gradient(180deg,#0d1825,#0a121b);
+}
+.tag{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:5px;font-size:10px;font-weight:700;background:#132434;color:#8fb4cf;border:1px solid #1f3a4e;}
+.tag.accent{background:#0d3d4a;color:var(--accent);border-color:#1d6274;box-shadow:0 0 14px rgba(53,224,255,.25);}
+.canvas-holder{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  padding:10px;min-height:170px;
+  background:repeating-conic-gradient(#0a1017 0% 25%,#0c141d 0% 50%) 50%/22px 22px;
+  position:relative;
+}
+.canvas-holder .img-wrap{
+  position:relative;
+  display:inline-block;
+  line-height:0;
+  max-width:100%;
+}
+.canvas-holder .img-wrap canvas{
+  display:block;
+  max-width:100%;
+  max-height:52vh;
+  width:auto;height:auto;
+  border-radius:6px;
+  box-shadow:0 0 0 1px rgba(53,224,255,.12),0 10px 30px -14px #000;
+}
+.canvas-holder .ctrl-overlay{
+  position:absolute;inset:0;
+  cursor:crosshair;
+  touch-action:none;
+  border-radius:6px;
+}
+.canvas-holder .ctrl-overlay[hidden]{display:none;}
+.canvas-holder .overlay{
+  position:absolute;inset:0;display:none;place-items:center;
+  background:rgba(6,10,16,.35);pointer-events:none;
+  border-radius:12px;
+}
+.canvas-holder.busy .overlay{display:grid;}
+.stage-figure.processed .canvas-holder::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent 0%,rgba(53,224,255,.08) 48%,transparent 96%);
+  background-size:100% 220%;animation:scan 6s linear infinite;mix-blend-mode:screen;opacity:.6;
+  border-radius:12px;
+}
+body.editing-shape .stage-figure.processed .canvas-holder::after{display:none;}
+@keyframes scan{0%{background-position:0 -120%;}100%{background-position:0 220%;}}
+
+.spinner{
+  width:12px;height:12px;border-radius:50%;
+  border:2px solid rgba(53,224,255,.22);border-top-color:var(--accent);
+  animation:spin .7s linear infinite;display:inline-block;
+}
+.spinner.big{width:34px;height:34px;border-width:3px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.compare-card{margin-top:16px;}
+.compare{
+  position:relative;width:100%;aspect-ratio:1/1;max-height:70vh;
+  border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  background:#05080d;cursor:ew-resize;touch-action:none;
+  user-select:none;-webkit-user-select:none;
+}
+.compare canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;}
+#cmpAfter{clip-path:inset(0 0 0 50%);}
+.cmp-handle{
+  position:absolute;top:0;bottom:0;left:50%;width:2px;
+  background:linear-gradient(180deg,transparent,var(--accent),transparent);
+  transform:translateX(-1px);pointer-events:none;
+  box-shadow:0 0 14px rgba(53,224,255,.6);
+}
+.cmp-handle::after{
+  content:"";position:absolute;top:50%;left:50%;width:36px;height:36px;
+  transform:translate(-50%,-50%);border-radius:50%;
+  border:2px solid var(--accent);background:rgba(6,10,16,.72);
+  box-shadow:0 0 22px rgba(53,224,255,.55);
+}
+.cmp-handle::before{
+  content:"◀ ▶";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-size:9px;letter-spacing:1px;color:var(--accent);z-index:2;pointer-events:none;
+}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}
+.card-head h3{font-size:13px;color:#cfe6f7;}
+.hint{font-size:11.5px;color:var(--muted);font-family:var(--mono);}
+
+.sidebar{display:flex;flex-direction:column;gap:14px;position:sticky;top:82px;}
+@media(max-width:1020px){.sidebar{position:static;}}
+
+.file-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;}
+.file-row span{font-family:var(--mono);font-size:12px;color:#bcd6e8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.meta{font-family:var(--mono);font-size:11px;color:var(--muted);}
+
+.slider-row{display:block;margin-bottom:15px;}
+.slider-row:last-of-type{margin-bottom:6px;}
+.slider-row .lbl{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#a9c4d8;margin-bottom:7px;letter-spacing:.02em;}
+.slider-row .lbl b{
+  font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--accent);
+  background:rgba(53,224,255,.08);border:1px solid rgba(53,224,255,.18);
+  padding:1px 8px;border-radius:6px;min-width:44px;text-align:center;
+}
+input[type="range"]{
+  -webkit-appearance:none;appearance:none;width:100%;height:20px;
+  background:transparent;cursor:pointer;display:block;
+}
+input[type="range"]::-webkit-slider-runnable-track{
+  height:4px;border-radius:3px;background:linear-gradient(90deg,var(--accent),#17384a);
+}
+input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;border:none;
+  background:radial-gradient(circle at 35% 30%,#eafcff,var(--accent));
+  box-shadow:0 0 12px rgba(53,224,255,.75);transition:transform .12s;
+}
+input[type="range"]:active::-webkit-slider-thumb{transform:scale(1.15);}
+input[type="range"]::-moz-range-track{height:4px;border-radius:3px;background:#17384a;}
+input[type="range"]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:var(--accent);box-shadow:0 0 12px rgba(53,224,255,.75);}
+
+.select{
+  width:100%;
+  padding:8px 12px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:var(--panel-2);
+  color:var(--text);
+  font-family:var(--mono);
+  font-size:12px;
+  cursor:pointer;
+  appearance:none;
+  -webkit-appearance:none;
+  background-image:
+    linear-gradient(45deg,transparent 50%,var(--muted) 50%),
+    linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:
+    calc(100% - 16px) 55%,
+    calc(100% - 11px) 55%;
+  background-size:5px 5px,5px 5px;
+  background-repeat:no-repeat;
+}
+
+.toggle-row{
+  display:flex;align-items:center;gap:9px;
+  margin-bottom:10px;cursor:pointer;
+  font-size:12px;color:#a9c4d8;
+  user-select:none;
+}
+.toggle-row input[type="checkbox"]{
+  width:15px;height:15px;
+  accent-color:var(--accent);
+  cursor:pointer;
+  flex:none;
+}
+
+.seed-thumb{
+  position:relative;
+  width:100%;
+  min-height:100px;
+  max-height:140px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:
+    repeating-conic-gradient(#0a1017 0% 25%,#0c141d 0% 50%) 50%/16px 16px;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;margin-bottom:12px;
+}
+.seed-thumb canvas{max-width:100%;max-height:140px;display:block;}
+.seed-thumb .seed-status{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-family:var(--mono);font-size:11px;color:var(--muted);
+  background:rgba(7,13,20,.85);
+  text-align:center;padding:10px;
+}
+.seed-thumb.loaded .seed-status{display:none;}
+.seed-thumb .seed-status.error{color:var(--hot);}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  padding:10px 15px;border-radius:10px;border:1px solid var(--line);
+  background:linear-gradient(180deg,var(--panel-2),#0b141e);color:var(--text);
+  font-size:12.5px;font-weight:600;letter-spacing:.02em;cursor:pointer;
+  transition:border-color .16s,box-shadow .16s,transform .08s,color .16s;
+  width:100%;
+}
+.btn:hover:not(:disabled){border-color:#2b6b80;color:#fff;box-shadow:0 0 0 3px rgba(53,224,255,.08);}
+.btn:active:not(:disabled){transform:translateY(1px);}
+.btn:disabled{opacity:.42;cursor:not-allowed;}
+.btn.primary{background:linear-gradient(180deg,#0f3a48,#082430);border-color:#1d5b6d;color:#d8f7ff;}
+.btn.accent{background:linear-gradient(180deg,#1a4a5c,#0c2a37);border-color:#2a7f97;color:#d8f7ff;}
+.btn.ghost{background:transparent;}
+.btn.small{width:auto;padding:6px 12px;font-size:11.5px;}
+
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:6px;}
+
+.pill{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;
+  padding:2px 7px;border-radius:999px;border:1px solid #33445c;color:#8fa9c2;background:#101c2a;
+}
+.pill.on{border-color:#1f6b4b;color:#8ff0bd;background:#0d2419;}
+
+.code{
+  margin-top:10px;padding:10px 11px;border-radius:9px;border:1px solid var(--line-soft);
+  background:#070d14;color:#8fb6cc;font-family:var(--mono);font-size:10.5px;line-height:1.6;
+  white-space:pre-wrap;word-break:break-word;overflow-x:auto;
+}
+
+.footer{
+  max-width:1500px;margin:0 auto;padding:0 24px 40px;
+  color:#5d768c;font-size:11.5px;font-family:var(--mono);line-height:1.8;letter-spacing:.02em;
+}
+.footer strong{color:#8aa7bd;font-weight:600;}
+
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:100;
+  padding:11px 18px;border-radius:10px;border:1px solid #2a6b80;
+  background:rgba(10,26,34,.96);color:#cdefff;font-size:12.5px;
+  box-shadow:0 18px 40px -18px #000;opacity:0;pointer-events:none;
+  transition:opacity .22s,transform .22s;
+}
+.toast.show{opacity:1;transform:translate(-50%,0);}
+
+.busy-badge{
+  display:none;align-items:center;gap:6px;margin-left:auto;
+  font-family:var(--mono);font-size:10px;color:var(--accent);
+  letter-spacing:.08em;text-transform:uppercase;
+}
+.busy-badge.on{display:inline-flex;}
+
+.edit-badge{
+  display:none;align-items:center;gap:6px;margin-left:auto;
+  font-family:var(--mono);font-size:10px;color:var(--warn);
+  letter-spacing:.08em;text-transform:uppercase;
+  padding:2px 8px;border-radius:999px;
+  border:1px solid #5a4520;background:#2a2010;
+}
+body.editing-shape .edit-badge{display:inline-flex;}
+body.editing-shape .busy-badge{display:none !important;}
+
+hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">◉</div>
+      <div>
+        <h1>Rudraksha X-Ray Lab</h1>
+        <p>layered simulated radiograph · opencv.js pipeline</p>
+      </div>
+    </div>
+    <div class="engine" id="engineStatus">
+      <span class="dot"></span>
+      <span id="engineText">loading opencv…</span>
+    </div>
+  </header>
+
+  <div class="disclaimer">
+    ⚠ <strong>Simulated visualization only.</strong>
+    The seed layer and the X-ray effect are artistic composites built from a reference image and
+    a surface photograph. Nothing here reveals, infers or measures the actual internal structure of
+    any Rudraksha bead. Not for authenticity, valuation, grading or medical use.
+  </div>
+
+  <main class="layout">
+    <section class="viewer">
+
+      <div class="dropzone" id="dropzone">
+        <div>
+          <div class="dz-icon">⬒</div>
+          <h2>Drop a Rudraksha photograph</h2>
+          <p>JPG · PNG · WEBP — processed locally in your browser</p>
+          <button class="btn primary" id="browseBtn" style="max-width:230px;margin:0 auto;">Select image</button>
+          <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
+        </div>
+      </div>
+
+      <div class="workspace" id="workspace" hidden>
+
+        <div class="stage">
+          <figure class="stage-figure">
+            <figcaption><span class="tag">A</span> Original</figcaption>
+            <div class="canvas-holder">
+              <div class="img-wrap"><canvas id="origCanvas"></canvas></div>
+            </div>
+          </figure>
+
+          <figure class="stage-figure processed">
+            <figcaption>
+              <span class="tag accent">B</span> Composite
+              <span class="edit-badge">● editing seed</span>
+              <span class="busy-badge" id="busyBadge"><span class="spinner"></span> rendering</span>
+            </figcaption>
+            <div class="canvas-holder" id="procHolder">
+              <div class="img-wrap">
+                <canvas id="procCanvas"></canvas>
+                <canvas id="ctrlOverlay" class="ctrl-overlay" hidden></canvas>
+              </div>
+              <div class="overlay"><span class="spinner big"></span></div>
+            </div>
+          </figure>
+        </div>
+
+        <div class="card compare-card">
+          <div class="card-head">
+            <h3>Before / After</h3>
+            <span class="hint">drag the handle ↔</span>
+          </div>
+          <div class="compare" id="compare">
+            <canvas id="cmpBefore"></canvas>
+            <canvas id="cmpAfter"></canvas>
+            <div class="cmp-handle" id="cmpHandle"></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <aside class="sidebar">
+
+      <div class="card">
+        <h3>Sample</h3>
+        <div class="file-row">
+          <span id="fileName">No file loaded</span>
+          <button class="btn ghost small" id="resetBtn">Reset</button>
+        </div>
+        <div class="meta" id="fileMeta">—</div>
+      </div>
+
+      <div class="card">
+        <h3>Layers</h3>
+
+        <div class="seed-thumb" id="seedThumb">
+          <canvas id="seedThumbCanvas"></canvas>
+          <div class="seed-status" id="seedStatus">loading seed.png…</div>
+        </div>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="showSeed" checked>
+          <span>Show seed layer</span>
+        </label>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="showXray" checked>
+          <span>Show X-ray layer</span>
+        </label>
+
+        <label class="slider-row">
+          <span class="lbl">X-ray opacity <b id="valXrayOpacity">60</b></span>
+          <input type="range" id="xrayOpacity" min="0" max="100" step="1" value="60">
+        </label>
+
+        <div class="slider-row">
+          <span class="lbl"><span>Blend mode</span></span>
+          <select id="blendMode" class="select">
+            <option value="normal">Normal</option>
+            <option value="screen" selected>Screen</option>
+            <option value="multiply">Multiply</option>
+            <option value="overlay">Overlay</option>
+            <option value="hard-light">Hard Light</option>
+            <option value="soft-light">Soft Light</option>
+          </select>
+        </div>
+
+        <hr class="div">
+
+        <div class="slider-row">
+          <span class="lbl"><span>Control grid</span></span>
+          <select id="gridSize" class="select">
+            <option value="2">2 × 2</option>
+            <option value="3" selected>3 × 3</option>
+            <option value="4">4 × 4</option>
+            <option value="5">5 × 5</option>
+          </select>
+        </div>
+
+        <button class="btn accent" id="editShapeBtn" style="margin-bottom:9px;">✎ Edit Seed Shape</button>
+        <button class="btn ghost" id="resetShapeBtn">Reset Shape</button>
+      </div>
+
+      <div class="card">
+        <h3>X-ray Processing</h3>
+
+        <label class="slider-row">
+          <span class="lbl">X-ray intensity <b id="valIntensity">55</b></span>
+          <input type="range" id="intensity" min="0" max="100" step="1" value="55">
+        </label>
+
+        <label class="slider-row">
+          <span class="lbl">Brightness <b id="valBrightness">0</b></span>
+          <input type="range" id="brightness" min="-100" max="100" step="1" value="0">
+        </label>
+
+        <label class="slider-row">
+          <span class="lbl">Contrast <b id="valContrast">50</b></span>
+          <input type="range" id="contrast" min="0" max="100" step="1" value="50">
+        </label>
+
+        <label class="slider-row">
+          <span class="lbl">Texture detail <b id="valDetail">50</b></span>
+          <input type="range" id="detail" min="0" max="100" step="1" value="50">
+        </label>
+
+        <label class="slider-row">
+          <span class="lbl">Layer distortion <b id="valDistort">50</b></span>
+          <input type="range" id="distort" min="0" max="100" step="1" value="50">
+        </label>
+
+        <label class="slider-row">
+          <span class="lbl">Grain / noise <b id="valGrain">35</b></span>
+          <input type="range" id="grain" min="0" max="100" step="1" value="35">
+        </label>
+
+        <div class="btn-row">
+          <button class="btn primary" id="applyBtn">Re-process</button>
+          <button class="btn ghost" id="autoBtn">Auto-tune</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Export</h3>
+        <button class="btn accent" id="downloadBtn" disabled>Download composite PNG</button>
+        <p class="hint" style="margin-top:10px;">
+          Renders seed + X-ray at full composite resolution (up to 2000 px).
+        </p>
+      </div>
+
+      <div class="card">
+        <h3>AI module <span class="pill" id="aiPill">planned</span></h3>
+        <p class="hint">
+          A TensorFlow.js U-Net can be plugged into the pipeline.
+          The hook is exposed globally as <code style="color:#8fd6ea">RudrakshaAI</code>.
+        </p>
+        <button class="btn ghost" id="aiBtn" disabled style="margin-top:12px;">
+          Run AI enhancement
+        </button>
+        <div class="code">RudrakshaAI.load('/models/unet/model.json')
+  .then(() =&gt; RudrakshaAI.enable());</div>
+      </div>
+
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <strong>PIPELINE</strong> · seed.png mesh-warp → grayscale → CLAHE → unsharp → multi-layer ghost warp →
+    edge glow → tone curve → vignette → grain → composite with seed.<br>
+    <strong>NOTICE</strong> · Simulated visualization only. Not a radiograph. No internal structure is revealed.
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================================================
+     CONSTANTS
+     ============================================================ */
+  const PREVIEW_MAX = 600;   // settled preview
+  const FAST_MAX    = 300;   // during slider / handle drag
+  const FULL_MAX    = 2000;  // download composite
+
+  const SEED_URL    = './seed.png';
+
+  /* ============================================================
+     STATE
+     ============================================================ */
+  const state = {
+    hasImage : false,
+    fileName : 'rudraksha',
+    prev     : null,
+    fast     : null,
+    full     : null,
+
+    cvReady  : false,
+    engine   : 'loading',
+
+    params : {
+      intensity : 55,
+      brightness: 0,
+      contrast  : 50,
+      detail    : 50,
+      distort   : 50,
+      grain     : 35
+    },
+
+    // ---- seed layer ----
+    seed        : null,
+    seedLoaded  : false,
+    seedCache   : null,
+    seedDirty   : true,
+
+    // ---- composition ----
+    showSeed     : true,
+    showXray     : true,
+    xrayOpacity  : 0.6,
+    xrayBlend    : 'screen',
+
+    // ---- control points ----
+    gridSize      : 3,
+    ctrlPoints    : [],
+    activePoint   : -1,
+    draggingCtrl  : false,
+    editingShape  : false
+  };
+
+  /* ============================================================
+     DOM
+     ============================================================ */
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    dropzone     : $('dropzone'),
+    fileInput    : $('fileInput'),
+    browseBtn    : $('browseBtn'),
+    workspace    : $('workspace'),
+    origCanvas   : $('origCanvas'),
+    procCanvas   : $('procCanvas'),
+    procHolder   : $('procHolder'),
+    ctrlOverlay  : $('ctrlOverlay'),
+    compare      : $('compare'),
+    cmpBefore    : $('cmpBefore'),
+    cmpAfter     : $('cmpAfter'),
+    cmpHandle    : $('cmpHandle'),
+    fileName     : $('fileName'),
+    fileMeta     : $('fileMeta'),
+    downloadBtn  : $('downloadBtn'),
+    resetBtn     : $('resetBtn'),
+    autoBtn      : $('autoBtn'),
+    applyBtn     : $('applyBtn'),
+    engineEl     : $('engineStatus'),
+    engineText   : $('engineText'),
+    busyBadge    : $('busyBadge'),
+    aiBtn        : $('aiBtn'),
+    aiPill       : $('aiPill'),
+    toast        : $('toast'),
+
+    // seed layer controls
+    seedThumb    : $('seedThumb'),
+    seedThumbCanvas : $('seedThumbCanvas'),
+    seedStatus   : $('seedStatus'),
+    showSeed     : $('showSeed'),
+    showXray     : $('showXray'),
+    xrayOpacity  : $('xrayOpacity'),
+    valXrayOpacity: $('valXrayOpacity'),
+    blendMode    : $('blendMode'),
+    gridSize     : $('gridSize'),
+    editShapeBtn : $('editShapeBtn'),
+    resetShapeBtn: $('resetShapeBtn')
+  };
+
+  /* ============================================================
+     UTILITIES
+     ============================================================ */
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const yieldTick = () => new Promise((r) => setTimeout(r, 0));
+  const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+  let toastTimer = null;
+  function toast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2600);
+  }
+
+  function drawInto(target, source) {
+    target.width  = source.width;
+    target.height = source.height;
+    const ctx = target.getContext('2d');
+    ctx.clearRect(0, 0, target.width, target.height);
+    ctx.drawImage(source, 0, 0);
+  }
+
+  function setBusy(on) {
+    els.procHolder.classList.toggle('busy', on);
+    els.busyBadge.classList.toggle('on', on);
+  }
+
+  /* ============================================================
+     ENGINE BOOTSTRAP (OpenCV.js)
+     ============================================================ */
+  let cvPollCount = 0;
+
+  window.onOpenCvLoaded = function () {
+    if (typeof cv === 'undefined') { markEngine(false); return; }
+    if (cv.Mat) { markEngine(true); return; }
+    try { cv.onRuntimeInitialized = () => markEngine(true); } catch (e) {}
+    pollCv();
+  };
+  window.onOpenCvError = function () { markEngine(false); };
+
+  function pollCv() {
+    if (state.engine !== 'loading') return;
+    if (typeof cv !== 'undefined' && cv.Mat) { markEngine(true); return; }
+    if (++cvPollCount > 200) { markEngine(false); return; }
+    setTimeout(pollCv, 100);
+  }
+  setTimeout(() => { if (state.engine === 'loading') pollCv(); }, 1200);
+
+  function markEngine(ok) {
+    if (state.engine !== 'loading') return;
+    state.cvReady = ok;
+    state.engine  = ok ? 'opencv' : 'fallback';
+    els.engineEl.classList.remove('ready', 'fallback');
+    els.engineEl.classList.add(ok ? 'ready' : 'fallback');
+    els.engineText.textContent = ok ? 'opencv.js ready' : 'fallback engine';
+    if (!ok) toast('OpenCV.js unavailable — using built-in fallback pipeline.');
+    if (state.hasImage) scheduleRender(false);
+  }
+
+  /* ============================================================
+     SEED LOADING
+     ============================================================ */
+  function loadSeed() {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        state.seed = img;
+        state.seedLoaded = true;
+        initCtrlPoints(state.gridSize);
+        state.seedDirty = true;
+        drawSeedThumb();
+        els.seedThumb.classList.add('loaded');
+        els.seedStatus.classList.remove('error');
+        els.seedStatus.textContent = '';
+        resolve(true);
+        if (state.hasImage) scheduleRender(false);
+      };
+      img.onerror = () => {
+        state.seed = null;
+        state.seedLoaded = false;
+        els.seedStatus.classList.add('error');
+        els.seedStatus.innerHTML = 'seed.png not found at <code>./seed.png</code><br>Place it next to index.html';
+        resolve(false);
+      };
+      img.src = SEED_URL;
+    });
+  }
+
+  function drawSeedThumb() {
+    const c = els.seedThumbCanvas;
+    if (!state.seed) { c.width = 0; c.height = 0; return; }
+    const maxDim = 140;
+    const scale = Math.min(1, maxDim / Math.max(state.seed.width, state.seed.height));
+    c.width  = Math.max(1, Math.round(state.seed.width  * scale));
+    c.height = Math.max(1, Math.round(state.seed.height * scale));
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.drawImage(state.seed, 0, 0, c.width, c.height);
+  }
+
+  /* ============================================================
+     CONTROL POINTS
+     ============================================================ */
+  function initCtrlPoints(n) {
+    state.gridSize = n;
+    state.ctrlPoints = [];
+    for (let cy = 0; cy < n; cy++) {
+      for (let cx = 0; cx < n; cx++) {
+        state.ctrlPoints.push({
+          x: n === 1 ? 0.5 : cx / (n - 1),
+          y: n === 1 ? 0.5 : cy / (n - 1)
+        });
+      }
+    }
+    state.seedDirty = true;
+  }
+
+  /* ============================================================
+     MESH WARP OF SEED
+     ============================================================ */
+  function warpSeedCanvas(targetW, targetH) {
+    const seed = state.seed;
+    if (!seed) return null;
+    const N = state.gridSize;
+    const pts = state.ctrlPoints;
+    const out = makeCanvas(targetW, targetH);
+    const ctx = out.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    for (let cy = 0; cy < N - 1; cy++) {
+      for (let cx = 0; cx < N - 1; cx++) {
+        const i00 = cy * N + cx;
+        const i10 = cy * N + cx + 1;
+        const i01 = (cy + 1) * N + cx;
+        const i11 = (cy + 1) * N + cx + 1;
+
+        const u0 = cx / (N - 1), u1 = (cx + 1) / (N - 1);
+        const v0 = cy / (N - 1), v1 = (cy + 1) / (N - 1);
+
+        const s00 = { x: u0 * seed.width, y: v0 * seed.height };
+        const s10 = { x: u1 * seed.width, y: v0 * seed.height };
+        const s01 = { x: u0 * seed.width, y: v1 * seed.height };
+        const s11 = { x: u1 * seed.width, y: v1 * seed.height };
+
+        const d00 = { x: pts[i00].x * targetW, y: pts[i00].y * targetH };
+        const d10 = { x: pts[i10].x * targetW, y: pts[i10].y * targetH };
+        const d01 = { x: pts[i01].x * targetW, y: pts[i01].y * targetH };
+        const d11 = { x: pts[i11].x * targetW, y: pts[i11].y * targetH };
+
+        drawTriangle(ctx, seed, s00, s10, s01, d00, d10, d01);
+        drawTriangle(ctx, seed, s10, s11, s01, d10, d11, d01);
+      }
+    }
+    return out;
+  }
+
+  function drawTriangle(ctx, img, s0, s1, s2, d0, d1, d2) {
+    const dx1 = s1.x - s0.x, dy1 = s1.y - s0.y;
+    const dx2 = s2.x - s0.x, dy2 = s2.y - s0.y;
+    const det = dx1 * dy2 - dx2 * dy1;
+    if (Math.abs(det) < 1e-10) return;
+
+    const du1 = d1.x - d0.x, dv1 = d1.y - d0.y;
+    const du2 = d2.x - d0.x, dv2 = d2.y - d0.y;
+
+    const a = (du1 * dy2 - du2 * dy1) / det;
+    const b = (dv1 * dy2 - dv2 * dy1) / det;
+    const c = (du2 * dx1 - du1 * dx2) / det;
+    const d = (dv2 * dx1 - dv1 * dx2) / det;
+    const e = d0.x - a * s0.x - c * s0.y;
+    const f = d0.y - b * s0.x - d * s0.y;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(d0.x, d0.y);
+    ctx.lineTo(d1.x, d1.y);
+    ctx.lineTo(d2.x, d2.y);
+    ctx.closePath();
+    ctx.clip();
+    ctx.transform(a, b, c, d, e, f);
+    ctx.drawImage(img, 0, 0);
+    ctx.restore();
+  }
+
+  /* ============================================================
+     IMAGE LOADING
+     ============================================================ */
+  function loadImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload  = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode failed')); };
+      img.src = url;
+    });
+  }
+
+  function fitCanvas(img, maxDim) {
+    const nw = img.naturalWidth || img.width;
+    const nh = img.naturalHeight || img.height;
+    const scale = Math.min(1, maxDim / Math.max(nw, nh));
+    const w = Math.max(1, Math.round(nw * scale));
+    const h = Math.max(1, Math.round(nh * scale));
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+    return c;
+  }
+
+  async function handleFile(file) {
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+      toast('Please choose a JPG, PNG or WEBP image.');
+      return;
+    }
+    try {
+      const img = await loadImageFile(file);
+
+      state.fileName = (file.name || 'rudraksha').replace(/\.[^.]+$/, '');
+      state.prev = fitCanvas(img, PREVIEW_MAX);
+      state.fast = fitCanvas(img, FAST_MAX);
+      state.full = fitCanvas(img, FULL_MAX);
+      state.hasImage = true;
+      state.seedDirty = true;
+
+      els.fileName.textContent = file.name || 'image';
+      els.fileMeta.textContent =
+        `${img.naturalWidth} × ${img.naturalHeight} px · ${(file.size / 1024).toFixed(0)} KB`;
+
+      els.dropzone.hidden  = true;
+      els.workspace.hidden = false;
+      els.downloadBtn.disabled = false;
+
+      drawInto(els.origCanvas, state.prev);
+      drawInto(els.cmpBefore, state.prev);
+      els.compare.style.aspectRatio = `${state.prev.width} / ${state.prev.height}`;
+      setSplit(50);
+
+      // Set overlay size up front
+      els.ctrlOverlay.width  = state.prev.width;
+      els.ctrlOverlay.height = state.prev.height;
+
+      autoTune(true);
+      await renderComposite(false);
+
+      // exit edit mode if it was on
+      if (state.editingShape) setEditingShape(false);
+    } catch (err) {
+      console.error(err);
+      toast('Could not read that image.');
+    }
+  }
+
+  /* ============================================================
+     BOX BLUR HELPER (fallback only)
+     ============================================================ */
+  function boxBlur(src, w, h, r) {
+    const d = 2 * r + 1;
+    const tmp = new Float32Array(w * h);
+    const out = new Float32Array(w * h);
+    const last = w - 1, lastY = h - 1;
+
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      let sum = 0;
+      for (let x = -r; x <= r; x++) sum += src[row + (x < 0 ? 0 : x > last ? last : x)];
+      for (let x = 0; x < w; x++) {
+        tmp[row + x] = sum / d;
+        const add = x + r + 1, rem = x - r;
+        sum += src[row + (add > last ? last : add)] - src[row + (rem < 0 ? 0 : rem)];
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      let sum = 0;
+      for (let y = -r; y <= r; y++) sum += tmp[(y < 0 ? 0 : y > lastY ? lastY : y) * w + x];
+      for (let y = 0; y < h; y++) {
+        out[y * w + x] = sum / d;
+        const add = y + r + 1, rem = y - r;
+        sum += tmp[(add > lastY ? lastY : add) * w + x] - tmp[(rem < 0 ? 0 : rem) * w + x];
+      }
+    }
+    return out;
+  }
+
+  function warpLayer(src, w, h, scale, phase, amplitude) {
+    const out = new Float32Array(w * h);
+    const cx = w * 0.5, cy = h * 0.5;
+    const maxR = Math.sqrt(cx * cx + cy * cy);
+    const invMaxR = 1 / maxR;
+    const lastX = w - 1, lastY = h - 1;
+    const sd = Math.sin, cs = Math.cos;
+
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        const dx = x - cx, dy = y - cy;
+        const r = Math.sqrt(dx * dx + dy * dy) * invMaxR;
+        const f = 1 + 0.15 * r * r;
+        let sx = cx + dx * scale * f + sd(y * 0.05 + phase) * amplitude;
+        let sy = cy + dy * scale * f + cs(x * 0.04 + phase) * amplitude;
+        sx = sx < 0 ? 0 : sx >= w ? lastX : (sx | 0);
+        sy = sy < 0 ? 0 : sy >= h ? lastY : (sy | 0);
+        out[row + x] = src[sy * w + sx];
+      }
+    }
+    return out;
+  }
+
+  /* ============================================================
+     OPENCV PIPELINE
+     ============================================================ */
+  function cvProcess(srcCanvas, p) {
+    const src = cv.imread(srcCanvas);
+    const gray = new cv.Mat();
+    const eq = new cv.Mat();
+    const detail = new cv.Mat();
+    const blurK = new cv.Mat();
+    const edges = new cv.Mat();
+    const edgeGlow = new cv.Mat();
+    let clahe = null;
+    let g1 = null, g2 = null, g1b = null, g2b = null;
+    let invMain = null, invG1 = null, invG2 = null;
+    let out = null, rgba = null, mapX = null, mapY = null;
+
+    try {
+      cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+
+      clahe = new cv.CLAHE(2.6, new cv.Size(8, 8));
+      clahe.apply(gray, eq);
+
+      cv.GaussianBlur(eq, blurK, new cv.Size(0, 0), 1.4, 0, cv.BORDER_DEFAULT);
+      const detailAmt = 0.5 + (p.detail / 100) * 1.5;
+      cv.addWeighted(eq, 1 + detailAmt, blurK, -detailAmt, 0, detail);
+
+      const t1 = Math.max(10, 85 - p.intensity * 0.6);
+      cv.Canny(eq, edges, t1, t1 * 2.4, 3, false);
+      cv.GaussianBlur(edges, edgeGlow, new cv.Size(0, 0), 1.6, 0, cv.BORDER_DEFAULT);
+
+      const W = src.cols, H = src.rows, N = W * H;
+      const cx = W * 0.5, cy = H * 0.5;
+      const maxR = Math.sqrt(cx * cx + cy * cy);
+      const dist = p.distort / 100;
+
+      const buildMap = (scale, phase, amp) => {
+        const mx = new Float32Array(N);
+        const my = new Float32Array(N);
+        for (let y = 0; y < H; y++) {
+          const row = y * W;
+          for (let x = 0; x < W; x++) {
+            const dx = x - cx, dy = y - cy;
+            const r = Math.sqrt(dx * dx + dy * dy) / maxR;
+            const f = 1 + 0.15 * r * r;
+            mx[row + x] = cx + dx * scale * f + Math.sin(y * 0.05 + phase) * amp;
+            my[row + x] = cy + dy * scale * f + Math.cos(x * 0.04 + phase) * amp;
+          }
+        }
+        return [mx, my];
+      };
+
+      const [mx1, my1] = buildMap(1.03, 0.5, dist * 10);
+      mapX = cv.matFromArray(H, W, cv.CV_32FC1, mx1);
+      mapY = cv.matFromArray(H, W, cv.CV_32FC1, my1);
+      g1 = new cv.Mat();
+      cv.remap(eq, g1, mapX, mapY, cv.INTER_LINEAR, cv.BORDER_REFLECT);
+      mapX.delete(); mapX = null;
+      mapY.delete(); mapY = null;
+
+      const [mx2, my2] = buildMap(0.97, 1.7, dist * 14);
+      mapX = cv.matFromArray(H, W, cv.CV_32FC1, mx2);
+      mapY = cv.matFromArray(H, W, cv.CV_32FC1, my2);
+      g2 = new cv.Mat();
+      cv.remap(eq, g2, mapX, mapY, cv.INTER_LINEAR, cv.BORDER_REFLECT);
+      mapX.delete(); mapX = null;
+      mapY.delete(); mapY = null;
+
+      g1b = new cv.Mat();
+      cv.GaussianBlur(g1, g1b, new cv.Size(0, 0), 1.4, 0, cv.BORDER_DEFAULT);
+      g2b = new cv.Mat();
+      cv.GaussianBlur(g2, g2b, new cv.Size(0, 0), 2.2, 0, cv.BORDER_DEFAULT);
+
+      invMain = new cv.Mat();
+      cv.bitwise_not(detail, invMain);
+      invG1 = new cv.Mat();
+      cv.bitwise_not(g1b, invG1);
+      invG2 = new cv.Mat();
+      cv.bitwise_not(g2b, invG2);
+
+      const wMain = 0.50 + (p.intensity / 100) * 0.30;
+      const wG1   = 0.28;
+      const wG2   = 0.16;
+      const wEdge = (p.intensity / 100) * 1.70;
+
+      out = new cv.Mat();
+      cv.addWeighted(invMain, wMain, invG1, wG1, 0, out);
+      cv.addWeighted(out, 1, invG2, wG2, 0, out);
+      cv.addWeighted(out, 1, edgeGlow, wEdge, 0, out);
+
+      const alpha = 0.78 + (p.contrast / 100) * 0.9;
+      const beta  = (p.brightness - 50) * 2.2;
+      out.convertTo(out, -1, alpha, beta);
+
+      rgba = new cv.Mat();
+      cv.cvtColor(out, rgba, cv.COLOR_GRAY2RGBA);
+
+      const canvas = makeCanvas(W, H);
+      cv.imshow(canvas, rgba);
+      applyPost(canvas, p);
+
+      return canvas;
+    } finally {
+      if (clahe) clahe.delete();
+      [src, gray, eq, detail, blurK, edges, edgeGlow,
+       g1, g2, g1b, g2b, invMain, invG1, invG2, out, rgba, mapX, mapY]
+        .forEach((m) => { try { if (m) m.delete(); } catch (e) {} });
+    }
+  }
+
+  /* ============================================================
+     FALLBACK PIPELINE — chunked, yields, no long tasks
+     ============================================================ */
+  async function fallbackProcess(srcCanvas, p) {
+    const w = srcCanvas.width, h = srcCanvas.height, n = w * h;
+    const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+    const srcData = sctx.getImageData(0, 0, w, h).data;
+
+    // grayscale
+    const gray = new Float32Array(n);
+    for (let i = 0, j = 0; i < n; i++, j += 4) {
+      gray[i] = 0.299 * srcData[j] + 0.587 * srcData[j + 1] + 0.114 * srcData[j + 2];
+    }
+    await yieldTick();
+
+    const blur1 = boxBlur(gray, w, h, 1);
+    await yieldTick();
+
+    const detailAmt = 0.5 + (p.detail / 100) * 1.5;
+    const detail = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      detail[i] = clamp(gray[i] + detailAmt * (gray[i] - blur1[i]), 0, 255);
+    }
+    await yieldTick();
+
+    const edge = new Float32Array(n);
+    const t1 = 20 + (100 - p.intensity) * 0.5;
+    for (let y = 1; y < h - 1; y++) {
+      const row = y * w;
+      for (let x = 1; x < w - 1; x++) {
+        const i = row + x;
+        const gx = (blur1[i - w + 1] + 2 * blur1[i + 1] + blur1[i + w + 1]) -
+                   (blur1[i - w - 1] + 2 * blur1[i - 1] + blur1[i + w - 1]);
+        const gy = (blur1[i + w - 1] + 2 * blur1[i + w] + blur1[i + w + 1]) -
+                   (blur1[i - w - 1] + 2 * blur1[i - w] + blur1[i - w + 1]);
+        const m = Math.sqrt(gx * gx + gy * gy);
+        edge[i] = m > t1 ? Math.min(255, m) : 0;
+      }
+    }
+    await yieldTick();
+
+    const edgeGlow = boxBlur(edge, w, h, 2);
+    await yieldTick();
+
+    const dist = p.distort / 100;
+    const g1 = warpLayer(gray, w, h, 1.03, 0.5, dist * 8);
+    await yieldTick();
+    const g2 = warpLayer(gray, w, h, 0.97, 1.7, dist * 12);
+    await yieldTick();
+
+    const g1b = boxBlur(g1, w, h, 1);
+    const g2b = boxBlur(g2, w, h, 2);
+    await yieldTick();
+
+    const outCanvas = makeCanvas(w, h);
+    const octx = outCanvas.getContext('2d');
+    const outData = octx.createImageData(w, h);
+    const od = outData.data;
+
+    const wMain = 0.50 + (p.intensity / 100) * 0.30;
+    const wG1   = 0.28;
+    const wG2   = 0.16;
+    const wEdge = (p.intensity / 100) * 1.70;
+    const toneAlpha = 0.78 + (p.contrast / 100) * 0.9;
+    const toneBeta  = (p.brightness - 50) * 2.2;
+    const grainAmt  = (p.grain / 100) * 26;
+
+    const cxm = w * 0.5, cym = h * 0.5;
+    const maxR = Math.sqrt(cxm * cxm + cym * cym);
+    const invMaxR = 1 / maxR;
+
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      const dy = y - cym;
+      for (let x = 0; x < w; x++) {
+        const i = row + x;
+        const A = 255 - detail[i];
+        const B = 255 - g1b[i];
+        const C = 255 - g2b[i];
+
+        let v = A * wMain + B * wG1 + C * wG2 + edgeGlow[i] * wEdge;
+        v = (v - 128) * toneAlpha + 128 + toneBeta;
+
+        const dx = x - cxm;
+        const r = Math.sqrt(dx * dx + dy * dy) * invMaxR;
+        v *= 1 - 0.35 * r * r;
+
+        if (grainAmt > 0.5) v += (Math.random() - 0.5) * grainAmt;
+
+        v = v < 0 ? 0 : v > 255 ? 255 : v;
+
+        const j = i * 4;
+        od[j] = od[j + 1] = od[j + 2] = v;
+        od[j + 3] = 255;
+      }
+      if ((y & 63) === 0) await yieldTick();
+    }
+    octx.putImageData(outData, 0, 0);
+    return outCanvas;
+  }
+
+  /* ============================================================
+     POST-PROCESS (grain + vignette) for OpenCV path
+     ============================================================ */
+  function applyPost(canvas, p) {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const w = canvas.width, h = canvas.height;
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    const grainAmt = (p.grain / 100) * 26;
+    const cxm = w * 0.5, cym = h * 0.5;
+    const maxR = Math.sqrt(cxm * cxm + cym * cym);
+    const invMaxR = 1 / maxR;
+
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      const dy = y - cym;
+      for (let x = 0; x < w; x++) {
+        const i = (row + x) * 4;
+        const dx = x - cxm;
+        const r = Math.sqrt(dx * dx + dy * dy) * invMaxR;
+        const vig = 1 - 0.35 * r * r;
+        const noise = grainAmt > 0.5 ? (Math.random() - 0.5) * grainAmt : 0;
+        const v = clamp(d[i] * vig + noise, 0, 255);
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  /* ============================================================
+     ENGINE DISPATCH
+     ============================================================ */
+  async function processCanvas(srcCanvas, params) {
+    if (state.cvReady) {
+      try { return cvProcess(srcCanvas, params); }
+      catch (err) { console.error('OpenCV pipeline error:', err); }
+    }
+    return fallbackProcess(srcCanvas, params);
+  }
+
+  /* ============================================================
+     COMPOSITE RENDER
+     ============================================================ */
+  let renderBusy = false;
+  let renderQueued = null;
+  let settleTimer = null;
+
+  function scheduleRender(settle) {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => renderComposite(!settle), settle ? 240 : 120);
+  }
+
+  async function renderComposite(fast) {
+    if (!state.hasImage) return;
+    if (renderBusy) { renderQueued = fast; return; }
+    renderBusy = true;
+    setBusy(true);
+
+    try {
+      const W = state.prev.width;
+      const H = state.prev.height;
+
+      /* --- 1. warp seed at preview resolution --------------------- */
+      if (state.showSeed && state.seed && (state.seedDirty || !state.seedCache)) {
+        state.seedCache = warpSeedCanvas(W, H);
+        state.seedDirty = false;
+      }
+
+      /* --- 2. process X-ray --------------------------------------- */
+      let xrayCanvas = null;
+      const xrayNeeded = state.showXray && !state.editingShape;
+      if (xrayNeeded) {
+        const src = fast && state.fast ? state.fast : state.prev;
+        xrayCanvas = await processCanvas(src, state.params);
+      }
+
+      /* --- 3. composite ------------------------------------------- */
+      const out = makeCanvas(W, H);
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#05080d';
+      ctx.fillRect(0, 0, W, H);
+
+      if (state.showSeed && state.seedCache) {
+        ctx.drawImage(state.seedCache, 0, 0);
+      }
+      if (xrayNeeded && xrayCanvas) {
+        ctx.globalAlpha = state.xrayOpacity;
+        ctx.globalCompositeOperation = state.xrayBlend;
+        ctx.drawImage(xrayCanvas, 0, 0, W, H);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      drawInto(els.procCanvas, out);
+      drawInto(els.cmpAfter, out);
+
+      /* --- 4. overlay sizing -------------------------------------- */
+      if (els.ctrlOverlay.width !== W || els.ctrlOverlay.height !== H) {
+        els.ctrlOverlay.width  = W;
+        els.ctrlOverlay.height = H;
+      }
+      if (state.editingShape) drawCtrlOverlay();
+
+    } catch (err) {
+      console.error(err);
+    } finally {
+      renderBusy = false;
+      setBusy(false);
+      if (renderQueued !== null) {
+        const q = renderQueued;
+        renderQueued = null;
+        renderComposite(q);
+      }
+    }
+  }
+
+  /* ============================================================
+     CONTROL-POINT OVERLAY
+     ============================================================ */
+  function drawCtrlOverlay() {
+    const overlay = els.ctrlOverlay;
+    if (!overlay.width || !overlay.height) return;
+    const ctx = overlay.getContext('2d');
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+    const N = state.gridSize;
+    const pts = state.ctrlPoints;
+    const W = overlay.width, H = overlay.height;
+
+    // grid lines
+    ctx.strokeStyle = 'rgba(53, 224, 255, 0.45)';
+    ctx.lineWidth = 1.5;
+    for (let cy = 0; cy < N; cy++) {
+      for (let cx = 0; cx < N - 1; cx++) {
+        const p1 = pts[cy * N + cx];
+        const p2 = pts[cy * N + cx + 1];
+        ctx.beginPath();
+        ctx.moveTo(p1.x * W, p1.y * H);
+        ctx.lineTo(p2.x * W, p2.y * H);
+        ctx.stroke();
+      }
+    }
+    for (let cx = 0; cx < N; cx++) {
+      for (let cy = 0; cy < N - 1; cy++) {
+        const p1 = pts[cy * N + cx];
+        const p2 = pts[(cy + 1) * N + cx];
+        ctx.beginPath();
+        ctx.moveTo(p1.x * W, p1.y * H);
+        ctx.lineTo(p2.x * W, p2.y * H);
+        ctx.stroke();
+      }
+    }
+
+    // handles
+    pts.forEach((p, idx) => {
+      const px = p.x * W, py = p.y * H;
+      const active = idx === state.activePoint;
+      ctx.beginPath();
+      ctx.arc(px, py, active ? 11 : 8, 0, Math.PI * 2);
+      ctx.fillStyle = active ? '#ffffff' : 'rgba(53, 224, 255, 0.85)';
+      ctx.fill();
+      ctx.lineWidth = active ? 2.5 : 1.5;
+      ctx.strokeStyle = active ? '#35e0ff' : 'rgba(255,255,255,0.8)';
+      ctx.stroke();
+    });
+  }
+
+  function bindCtrlOverlay() {
+    const overlay = els.ctrlOverlay;
+
+    overlay.addEventListener('pointerdown', (e) => {
+      if (!state.editingShape) return;
+      const rect = overlay.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const mx = (e.clientX - rect.left) / rect.width;
+      const my = (e.clientY - rect.top) / rect.height;
+      const thresholdPx = 20;
+
+      let bestIdx = -1, bestDist = Infinity;
+      state.ctrlPoints.forEach((p, idx) => {
+        const dx = (p.x - mx) * rect.width;
+        const dy = (p.y - my) * rect.height;
+        const dist = Math.hypot(dx, dy);
+        if (dist < thresholdPx && dist < bestDist) {
+          bestDist = dist;
+          bestIdx = idx;
+        }
+      });
+
+      if (bestIdx >= 0) {
+        state.activePoint = bestIdx;
+        state.draggingCtrl = true;
+        try { overlay.setPointerCapture(e.pointerId); } catch (err) {}
+        drawCtrlOverlay();
+        e.preventDefault();
+      }
+    });
+
+    overlay.addEventListener('pointermove', (e) => {
+      if (!state.draggingCtrl || state.activePoint < 0) return;
+      const rect = overlay.getBoundingClientRect();
+      const mx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+      const my = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+      state.ctrlPoints[state.activePoint] = { x: mx, y: my };
+      state.seedDirty = true;
+      // fast render during drag
+      clearTimeout(settleTimer);
+      renderComposite(true);
+      drawCtrlOverlay();
+      e.preventDefault();
+    });
+
+    const endDrag = (e) => {
+      if (!state.draggingCtrl) return;
+      state.draggingCtrl = false;
+      state.activePoint = -1;
+      try { overlay.releasePointerCapture(e.pointerId); } catch (err) {}
+      drawCtrlOverlay();
+      scheduleRender(false);
+    };
+    overlay.addEventListener('pointerup', endDrag);
+    overlay.addEventListener('pointercancel', endDrag);
+    overlay.addEventListener('pointerleave', endDrag);
+  }
+
+  /* ============================================================
+     PARAM SLIDERS
+     ============================================================ */
+  const SLIDERS = [
+    { id: 'intensity',  key: 'intensity',  out: 'valIntensity'  },
+    { id: 'brightness', key: 'brightness', out: 'valBrightness' },
+    { id: 'contrast',   key: 'contrast',   out: 'valContrast'   },
+    { id: 'detail',     key: 'detail',     out: 'valDetail'     },
+    { id: 'distort',    key: 'distort',    out: 'valDistort'    },
+    { id: 'grain',      key: 'grain',      out: 'valGrain'      }
+  ];
+
+  function setParam(key, value) {
+    state.params[key] = value;
+    const cfg = SLIDERS.find((s) => s.key === key);
+    if (!cfg) return;
+    const input = $(cfg.id);
+    const out   = $(cfg.out);
+    if (input) input.value = value;
+    if (out)   out.textContent = value;
+  }
+
+  function bindSliders() {
+    SLIDERS.forEach((cfg) => {
+      const input = $(cfg.id);
+      input.addEventListener('input', () => {
+        setParam(cfg.key, Number(input.value));
+        state.seedDirty = false;    // params don't affect seed
+        scheduleRender(false);      // fast preview
+      });
+      input.addEventListener('change', () => {
+        scheduleRender(true);       // settle
+      });
+    });
+  }
+
+  /* ============================================================
+     AUTO TUNE
+     ============================================================ */
+  function autoTune(silent) {
+    if (!state.hasImage) return;
+    const w = state.prev.width, h = state.prev.height;
+    const d = state.prev.getContext('2d', { willReadFrequently: true })
+                        .getImageData(0, 0, w, h).data;
+
+    let sum = 0, sumSq = 0, count = 0;
+    const step = Math.max(4, Math.floor(d.length / 4 / 22000)) * 4;
+    for (let i = 0; i < d.length; i += step) {
+      const v = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      sum += v; sumSq += v * v; count++;
+    }
+    const mean = count ? sum / count : 128;
+    const sd = Math.sqrt(Math.max(0, (count ? sumSq / count : 0) - mean * mean));
+
+    setParam('brightness', clamp(Math.round((128 - mean) * 0.45), -60, 60));
+    setParam('contrast',   clamp(Math.round(50 + (55 - sd) * 0.9), 15, 90));
+    setParam('intensity',  clamp(55 + Math.round((sd - 50) * 0.3), 25, 90));
+    setParam('detail',     clamp(Math.round(50 + (60 - sd) * 0.4), 20, 85));
+    setParam('distort',    clamp(45 + Math.round((60 - sd) * 0.3), 25, 80));
+    setParam('grain',      clamp(35 + Math.round((50 - sd) * 0.2), 15, 70));
+
+    if (!silent) { toast('Parameters auto-tuned to this image.'); scheduleRender(true); }
+  }
+
+  /* ============================================================
+     BEFORE / AFTER SLIDER
+     ============================================================ */
+  let draggingSplit = false;
+
+  function setSplit(pct) {
+    pct = clamp(pct, 0, 100);
+    els.cmpAfter.style.clipPath = `inset(0 0 0 ${pct}%)`;
+    els.cmpHandle.style.left = pct + '%';
+  }
+
+  function splitFromEvent(e) {
+    const rect = els.compare.getBoundingClientRect();
+    if (!rect.width) return;
+    setSplit(((e.clientX - rect.left) / rect.width) * 100);
+  }
+
+  function bindCompare() {
+    els.compare.addEventListener('pointerdown', (e) => {
+      if (!state.hasImage) return;
+      draggingSplit = true;
+      try { els.compare.setPointerCapture(e.pointerId); } catch (err) {}
+      splitFromEvent(e);
+      e.preventDefault();
+    });
+    els.compare.addEventListener('pointermove', (e) => {
+      if (!draggingSplit) return;
+      splitFromEvent(e);
+      e.preventDefault();
+    });
+    const stop = () => { draggingSplit = false; };
+    els.compare.addEventListener('pointerup', stop);
+    els.compare.addEventListener('pointercancel', stop);
+    els.compare.addEventListener('pointerleave', stop);
+
+    els.compare.setAttribute('tabindex', '0');
+    els.compare.addEventListener('keydown', (e) => {
+      const cur = parseFloat(els.cmpHandle.style.left) || 50;
+      if (e.key === 'ArrowLeft')  { setSplit(cur - 4); e.preventDefault(); }
+      if (e.key === 'ArrowRight') { setSplit(cur + 4); e.preventDefault(); }
+    });
+  }
+
+  /* ============================================================
+     EDIT MODE TOGGLE
+     ============================================================ */
+  function setEditingShape(on) {
+    state.editingShape = on;
+    els.ctrlOverlay.hidden = !on;
+    els.editShapeBtn.textContent = on ? '✓ Done Editing' : '✎ Edit Seed Shape';
+    els.editShapeBtn.classList.toggle('accent', on);
+    document.body.classList.toggle('editing-shape', on);
+    if (on && state.seed) {
+      // make sure overlay has proper size for editing
+      els.ctrlOverlay.width  = state.prev ? state.prev.width  : 600;
+      els.ctrlOverlay.height = state.prev ? state.prev.height : 600;
+      drawCtrlOverlay();
+      toast('Drag the handles to warp the seed shape.');
+    }
+    renderComposite(false);
+  }
+
+  /* ============================================================
+     DOWNLOAD — full composite at high res
+     ============================================================ */
+  async function download() {
+    if (!state.hasImage || !state.full) return;
+
+    const label = els.downloadBtn.textContent;
+    els.downloadBtn.disabled = true;
+    els.downloadBtn.textContent = 'Rendering composite…';
+    await yieldTick();
+
+    try {
+      const W = state.full.width;
+      const H = state.full.height;
+
+      // X-ray at full res
+      let xrayCanvas = null;
+      if (state.showXray && !state.editingShape) {
+        xrayCanvas = await processCanvas(state.full, state.params);
+      }
+
+      // seed warp at full res
+      let seedWarped = null;
+      if (state.showSeed && state.seed) {
+        seedWarped = warpSeedCanvas(W, H);
+      }
+
+      // composite
+      const out = makeCanvas(W, H);
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#05080d';
+      ctx.fillRect(0, 0, W, H);
+      if (seedWarped) ctx.drawImage(seedWarped, 0, 0);
+      if (xrayCanvas) {
+        ctx.globalAlpha = state.xrayOpacity;
+        ctx.globalCompositeOperation = state.xrayBlend;
+        ctx.drawImage(xrayCanvas, 0, 0, W, H);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      out.toBlob((blob) => {
+        if (!blob) { toast('Export failed.'); return; }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${state.fileName}-xray-composite-${Date.now()}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        toast('Composite PNG exported.');
+      }, 'image/png');
+    } catch (err) {
+      console.error(err);
+      toast('Export failed — try a smaller image.');
+    } finally {
+      els.downloadBtn.disabled = false;
+      els.downloadBtn.textContent = label;
+    }
+  }
+
+  /* ============================================================
+     FILE INPUT / DRAG & DROP
+     ============================================================ */
+  function bindFileInput() {
+    els.browseBtn.addEventListener('click', () => els.fileInput.click());
+
+    els.fileInput.addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f) handleFile(f);
+      e.target.value = '';
+    });
+
+    ['dragenter', 'dragover'].forEach((ev) => {
+      els.dropzone.addEventListener(ev, (e) => {
+        e.preventDefault(); e.stopPropagation();
+        els.dropzone.classList.add('dragover');
+      });
+    });
+    ['dragleave', 'dragend'].forEach((ev) => {
+      els.dropzone.addEventListener(ev, (e) => {
+        e.preventDefault(); e.stopPropagation();
+        els.dropzone.classList.remove('dragover');
+      });
+    });
+
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      els.dropzone.classList.remove('dragover');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) handleFile(f);
+    });
+  }
+
+  /* ============================================================
+     RESET
+     ============================================================ */
+  function reset() {
+    state.hasImage = false;
+    state.prev = null;
+    state.fast = null;
+    state.full = null;
+    state.fileName = 'rudraksha';
+    state.seedCache = null;
+    state.seedDirty = true;
+
+    if (state.editingShape) setEditingShape(false);
+
+    els.workspace.hidden = true;
+    els.dropzone.hidden  = false;
+    els.downloadBtn.disabled = true;
+    els.fileName.textContent = 'No file loaded';
+    els.fileMeta.textContent = '—';
+
+    [els.origCanvas, els.procCanvas, els.cmpBefore, els.cmpAfter].forEach((c) => {
+      c.width = 0; c.height = 0;
+    });
+    els.ctrlOverlay.width = 0;
+    els.ctrlOverlay.height = 0;
+    setSplit(50);
+  }
+
+  /* ============================================================
+     AI HOOK
+     ============================================================ */
+  const RudrakshaAI = {
+    model: null,
+    ready: false,
+
+    async load(modelUrl) {
+      if (!window.tf) throw new Error('TensorFlow.js is not loaded on this page.');
+      this.model = await tf.loadLayersModel(modelUrl);
+      this.ready = true;
+      els.aiPill.textContent = 'loaded';
+      els.aiPill.classList.add('on');
+      els.aiBtn.disabled = false;
+      return this.model;
+    },
+
+    enable() {
+      if (!this.ready) throw new Error('No model loaded.');
+      els.aiBtn.disabled = false;
+      els.aiPill.textContent = 'loaded';
+      els.aiPill.classList.add('on');
+    },
+
+    async run(canvas, opts = {}) {
+      if (!this.ready) throw new Error('AI model not loaded.');
+      const size = opts.size || 256;
+
+      const input = tf.tidy(() => {
+        const g = tf.browser.fromPixels(canvas, 1).toFloat().div(255.0);
+        return tf.image.resizeBilinear(g, [size, size]).expandDims(0);
+      });
+
+      const prediction = this.model.predict(input);
+      const up = tf.tidy(() => {
+        const sq = prediction.squeeze([0]);
+        const rs = tf.image.resizeBilinear(sq, [canvas.height, canvas.width]);
+        return rs.clampByValue({ min: 0, max: 1 }).tile([1, 1, 3]);
+      });
+
+      const outCanvas = makeCanvas(canvas.width, canvas.height);
+      await tf.browser.toPixels(up, outCanvas);
+
+      input.dispose();
+      prediction.dispose();
+      up.dispose();
+      return outCanvas;
+    }
+  };
+  window.RudrakshaAI = RudrakshaAI;
+
+  /* ============================================================
+     BUTTON / LAYER WIRING
+     ============================================================ */
+  function bindLayerControls() {
+    els.showSeed.addEventListener('change', (e) => {
+      state.showSeed = e.target.checked;
+      renderComposite(false);
+    });
+
+    els.showXray.addEventListener('change', (e) => {
+      state.showXray = e.target.checked;
+      renderComposite(false);
+    });
+
+    els.xrayOpacity.addEventListener('input', (e) => {
+      state.xrayOpacity = Number(e.target.value) / 100;
+      els.valXrayOpacity.textContent = e.target.value;
+      clearTimeout(settleTimer);
+      renderComposite(true);
+    });
+    els.xrayOpacity.addEventListener('change', () => renderComposite(false));
+
+    els.blendMode.addEventListener('change', (e) => {
+      state.xrayBlend = e.target.value;
+      renderComposite(false);
+    });
+
+    els.gridSize.addEventListener('change', (e) => {
+      const n = Number(e.target.value);
+      initCtrlPoints(n);
+      toast(`Control grid reset to ${n} × ${n}`);
+      renderComposite(false);
+      if (state.editingShape) {
+        els.ctrlOverlay.width  = state.prev ? state.prev.width  : 600;
+        els.ctrlOverlay.height = state.prev ? state.prev.height : 600;
+        drawCtrlOverlay();
+      }
+    });
+
+    els.editShapeBtn.addEventListener('click', () => {
+      if (!state.seedLoaded) { toast('seed.png is not loaded.'); return; }
+      setEditingShape(!state.editingShape);
+    });
+
+    els.resetShapeBtn.addEventListener('click', () => {
+      initCtrlPoints(state.gridSize);
+      renderComposite(false);
+      if (state.editingShape) {
+        els.ctrlOverlay.width  = state.prev ? state.prev.width  : 600;
+        els.ctrlOverlay.height = state.prev ? state.prev.height : 600;
+        drawCtrlOverlay();
+      }
+      toast('Seed shape reset.');
+    });
+  }
+
+  function bindButtons() {
+    els.applyBtn.addEventListener('click', () => scheduleRender(true));
+    els.autoBtn.addEventListener('click', () => autoTune(false));
+    els.downloadBtn.addEventListener('click', download);
+    els.resetBtn.addEventListener('click', reset);
+
+    els.aiBtn.addEventListener('click', async () => {
+      if (!RudrakshaAI.ready) {
+        toast('Load a U-Net model first: RudrakshaAI.load(url)');
+        return;
+      }
+      try {
+        els.aiBtn.disabled = true;
+        els.aiBtn.textContent = 'Running model…';
+        const ai = await RudrakshaAI.run(state.prev, { size: 256 });
+        drawInto(els.procCanvas, ai);
+        drawInto(els.cmpAfter, ai);
+        toast('AI enhancement applied (preview only).');
+      } catch (err) {
+        console.error(err);
+        toast('AI inference failed.');
+      } finally {
+        els.aiBtn.disabled = false;
+        els.aiBtn.textContent = 'Run AI enhancement';
+      }
+    });
+  }
+
+  /* ============================================================
+     INIT
+     ============================================================ */
+  async function init() {
+    bindSliders();
+    bindCompare();
+    bindFileInput();
+    bindButtons();
+    bindLayerControls();
+    bindCtrlOverlay();
+    setSplit(50);
+    SLIDERS.forEach((s) => setParam(s.key, state.params[s.key]));
+
+    // seed layer defaults
+    els.xrayOpacity.value = String(Math.round(state.xrayOpacity * 100));
+    els.valXrayOpacity.textContent = String(Math.round(state.xrayOpacity * 100));
+    els.blendMode.value = state.xrayBlend;
+    els.showSeed.checked = state.showSeed;
+    els.showXray.checked = state.showXray;
+    els.gridSize.value = String(state.gridSize);
+
+    await loadSeed();
+  }
+
+  init();
+})();
+</script>
+
+<script async
+        src="https://docs.opencv.org/4.10.0/opencv.js"
+        onload="onOpenCvLoaded()"
+        onerror="onOpenCvError()"></script>
+</body>
+</html>
