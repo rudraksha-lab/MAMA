@@ -147,7 +147,6 @@ button,input,select{font:inherit;}
 }
 .canvas-holder .ctrl-overlay{
   position:absolute;inset:0;
-  cursor:crosshair;
   touch-action:none;
   border-radius:6px;
 }
@@ -158,6 +157,7 @@ button,input,select{font:inherit;}
   border-radius:12px;
 }
 .canvas-holder.busy .overlay{display:grid;}
+body.editing-shape .canvas-holder.busy .overlay{display:none;}
 .stage-figure.processed .canvas-holder::after{
   content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(180deg,transparent 0%,rgba(53,224,255,.08) 48%,transparent 96%);
@@ -365,7 +365,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       <div class="brand-mark">◉</div>
       <div>
         <h1>Rudraksha X-Ray Lab</h1>
-        <p>layered simulated radiograph · seed overlay on top</p>
+        <p>layered simulated radiograph · on-canvas handles</p>
       </div>
     </div>
     <div class="engine" id="engineStatus">
@@ -487,8 +487,8 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
         </label>
 
         <label class="slider-row">
-          <span class="lbl">Scale <b id="valScale">100%</b></span>
-          <input type="range" id="scale" min="20" max="200" step="1" value="100">
+          <span class="lbl">Scale / zoom <b id="valScale">100%</b></span>
+          <input type="range" id="scale" min="20" max="250" step="1" value="100">
         </label>
 
         <label class="slider-row">
@@ -513,11 +513,14 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
           </select>
         </div>
 
-        <button class="btn accent" id="editShapeBtn" style="margin-bottom:9px;">✎ Edit Seed Shape</button>
+        <button class="btn accent" id="editShapeBtn" style="margin-bottom:9px;">✎ Edit Seed on Canvas</button>
         <div class="btn-row">
           <button class="btn ghost" id="resetShapeBtn">Reset Shape</button>
           <button class="btn ghost" id="resetTransformBtn">Reset Transform</button>
         </div>
+        <p class="hint" style="margin-top:10px;">
+          In edit mode: cyan dots warp · ↻ handle rotates · corner handle resizes · amber dot moves.
+        </p>
       </div>
 
       <div class="card">
@@ -594,7 +597,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   </main>
 
   <footer class="footer">
-    <strong>PIPELINE</strong> · seed mesh-warp + rotate/scale/translate → composited over X-ray →
+    <strong>PIPELINE</strong> · seed mesh-warp + on-canvas rotate/zoom/move → composited over X-ray →
     grayscale → CLAHE → unsharp → ghost warp → edge glow → tone curve → vignette → grain.<br>
     <strong>NOTICE</strong> · Simulated visualization only. Not a radiograph. No internal structure is revealed.
   </footer>
@@ -613,7 +616,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   const FAST_MAX    = 300;
   const FULL_MAX    = 2000;
   const SEED_URL    = './seed.png';
-  const SEED_FIT    = 0.8;   // base seed occupies 80% of image before scale
+  const SEED_FIT    = 0.8;
 
   /* ============================================================
      STATE
@@ -624,10 +627,8 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
     prev     : null,
     fast     : null,
     full     : null,
-
     cvReady  : false,
     engine   : 'loading',
-
     params : {
       intensity : 55,
       brightness: 0,
@@ -636,36 +637,26 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       distort   : 50,
       grain     : 35
     },
-
-    /* ---- seed ---- */
     seed       : null,
     seedLoaded : false,
-
-    /* ---- layer appearance ---- */
     showSeed    : true,
     showXray    : true,
     xrayOpacity : 1.0,
     seedOpacity : 0.7,
     seedBlend   : 'normal',
-
-    /* ---- seed transform (applied AFTER mesh warp) ---- */
     seedCenterX : 0.5,
     seedCenterY : 0.5,
     seedScale   : 1.0,
     seedRotation: 0,
-
-    /* ---- mesh ---- */
     gridSize  : 3,
     ctrlPoints: [],
     activePoint: -1,
-
-    /* ---- edit mode ---- */
     editingShape: false,
-    dragMode    : null,     // 'point' | 'seed' | null
+    dragMode    : null,
     dragStart   : null,
-
-    /* ---- caches ---- */
-    xrayCache : {}          // key -> canvas
+    hoverType   : null,
+    hoverIdx    : -1,
+    xrayCache : {}
   };
 
   /* ============================================================
@@ -697,8 +688,6 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
     aiBtn        : $('aiBtn'),
     aiPill       : $('aiPill'),
     toast        : $('toast'),
-
-    /* seed panel */
     seedPill        : $('seedPill'),
     seedThumb       : $('seedThumb'),
     seedThumbCanvas : $('seedThumbCanvas'),
@@ -719,8 +708,6 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
     editShapeBtn    : $('editShapeBtn'),
     resetShapeBtn   : $('resetShapeBtn'),
     resetTransformBtn: $('resetTransformBtn'),
-
-    /* x-ray panel */
     showXray       : $('showXray'),
     xrayOpacity    : $('xrayOpacity'),
     valXrayOpacity : $('valXrayOpacity')
@@ -831,7 +818,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   }
 
   /* ============================================================
-     TRANSFORM: seed-local (0..1) ↔ image pixels
+     TRANSFORM MATH
      ============================================================ */
   function getSeedBaseSize(W, H) {
     if (!state.seed) return { baseW: W * SEED_FIT, baseH: H * SEED_FIT };
@@ -869,6 +856,76 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
     const dx = rx * cos - ry * sin;
     const dy = rx * sin + ry * cos;
     return { x: dx / sw + 0.5, y: dy / sh + 0.5 };
+  }
+
+  /* ============================================================
+     HANDLES (rotation icon + zoom handle)
+     ============================================================ */
+  function getHandles(W, H) {
+    const center = { x: state.seedCenterX * W, y: state.seedCenterY * H };
+    const pad = Math.max(26, W * 0.05);
+
+    // Rotation handle: extend outward from center through the seed's local "top-mid"
+    const topMid = ctrlToImage({ x: 0.5, y: 0 }, W, H);
+    let rdx = topMid.x - center.x;
+    let rdy = topMid.y - center.y;
+    let rlen = Math.hypot(rdx, rdy) || 1;
+    const rotOffset = Math.max(32, W * 0.06);
+    let rotX = topMid.x + (rdx / rlen) * rotOffset;
+    let rotY = topMid.y + (rdy / rlen) * rotOffset;
+    rotX = clamp(rotX, pad, W - pad);
+    rotY = clamp(rotY, pad, H - pad);
+
+    // Scale handle: bottom-right of seed, nudged outward
+    const br = ctrlToImage({ x: 1, y: 1 }, W, H);
+    let sdx = br.x - center.x;
+    let sdy = br.y - center.y;
+    let slen = Math.hypot(sdx, sdy) || 1;
+    const scaleOffset = Math.max(14, W * 0.025);
+    let scX = br.x + (sdx / slen) * scaleOffset;
+    let scY = br.y + (sdy / slen) * scaleOffset;
+    scX = clamp(scX, pad, W - pad);
+    scY = clamp(scY, pad, H - pad);
+
+    return {
+      center,
+      rotHandle: { x: rotX, y: rotY },
+      scaleHandle: { x: scX, y: scY }
+    };
+  }
+
+  /* ============================================================
+     HIT-TESTING
+     ============================================================ */
+  function hitTest(mx, my, W, H) {
+    const cpR = Math.max(12, W / 50);
+    const handleR = Math.max(16, W / 40);
+
+    // control points first
+    let bestIdx = -1, bestDist = Infinity;
+    state.ctrlPoints.forEach((p, idx) => {
+      const ip = ctrlToImage(p, W, H);
+      const d = Math.hypot(ip.x - mx, ip.y - my);
+      if (d < cpR && d < bestDist) {
+        bestDist = d;
+        bestIdx = idx;
+      }
+    });
+    if (bestIdx >= 0) return { type: 'point', idx: bestIdx };
+
+    const h = getHandles(W, H);
+
+    if (Math.hypot(h.rotHandle.x - mx, h.rotHandle.y - my) < handleR) {
+      return { type: 'rot' };
+    }
+    if (Math.hypot(h.scaleHandle.x - mx, h.scaleHandle.y - my) < handleR) {
+      return { type: 'scale' };
+    }
+    if (Math.hypot(h.center.x - mx, h.center.y - my) < handleR) {
+      return { type: 'center' };
+    }
+
+    return { type: 'move' };
   }
 
   /* ============================================================
@@ -1021,7 +1078,7 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   }
 
   /* ============================================================
-     BOX BLUR + GHOST WARP (fallback)
+     BLUR / GHOST WARP HELPERS (fallback path)
      ============================================================ */
   function boxBlur(src, w, h, r) {
     const d = 2 * r + 1;
@@ -1343,20 +1400,17 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       const W = state.prev.width;
       const H = state.prev.height;
 
-      /* 1. X-ray (bottom) ------------------------------------------ */
       let xrayCanvas = null;
       if (state.showXray) {
         const src = fast && state.fast ? state.fast : state.prev;
         xrayCanvas = await getXrayCanvas(src, fast ? 'fast' : 'prev');
       }
 
-      /* 2. Warp seed (top) ----------------------------------------- */
       let seedWarped = null;
       if (state.showSeed && state.seed) {
         seedWarped = warpSeedCanvas(W, H);
       }
 
-      /* 3. Composite ---------------------------------------------- */
       const out = makeCanvas(W, H);
       const ctx = out.getContext('2d');
       ctx.fillStyle = '#05080d';
@@ -1399,66 +1453,201 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
   }
 
   /* ============================================================
+     ICONS
+     ============================================================ */
+  function drawRotationIcon(ctx, x, y, r) {
+    ctx.save();
+    ctx.strokeStyle = '#0a1a24';
+    ctx.fillStyle = '#0a1a24';
+    ctx.lineWidth = Math.max(1.6, r * 0.14);
+    ctx.lineCap = 'round';
+
+    const ar = r * 0.52;
+    const start = Math.PI * 0.15;
+    const end   = Math.PI * 1.75;
+
+    ctx.beginPath();
+    ctx.arc(x, y, ar, start, end);
+    ctx.stroke();
+
+    // arrowhead at end
+    const ex = x + Math.cos(end) * ar;
+    const ey = y + Math.sin(end) * ar;
+    const tx = -Math.sin(end);
+    const ty = Math.cos(end);
+    const hl = r * 0.42;
+
+    const tipX = ex + tx * hl;
+    const tipY = ey + ty * hl;
+    const b1x = ex + Math.cos(end + Math.PI * 0.3) * hl * 0.75;
+    const b1y = ey + Math.sin(end + Math.PI * 0.3) * hl * 0.75;
+    const b2x = ex + Math.cos(end - Math.PI * 0.3) * hl * 0.75;
+    const b2y = ey + Math.sin(end - Math.PI * 0.3) * hl * 0.75;
+
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(b1x, b1y);
+    ctx.lineTo(b2x, b2y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawScaleIcon(ctx, x, y, r) {
+    ctx.save();
+    ctx.strokeStyle = '#0a1a24';
+    ctx.lineWidth = Math.max(1.6, r * 0.14);
+    ctx.lineCap = 'round';
+
+    const s = r * 0.5;
+    // corners of a small square
+    const corners = [
+      [x - s, y - s], [x + s, y - s],
+      [x + s, y + s], [x - s, y + s]
+    ];
+
+    // square outline
+    ctx.beginPath();
+    ctx.moveTo(corners[0][0], corners[0][1]);
+    ctx.lineTo(corners[1][0], corners[1][1]);
+    ctx.lineTo(corners[2][0], corners[2][1]);
+    ctx.lineTo(corners[3][0], corners[3][1]);
+    ctx.closePath();
+    ctx.stroke();
+
+    // arrows to opposite corners (indicating expand)
+    ctx.beginPath();
+    ctx.moveTo(x - s * 0.4, y - s * 0.4);
+    ctx.lineTo(x + s * 0.4, y + s * 0.4);
+    ctx.moveTo(x + s * 0.4, y - s * 0.4);
+    ctx.lineTo(x - s * 0.4, y + s * 0.4);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /* ============================================================
      CONTROL OVERLAY
      ============================================================ */
   function drawCtrlOverlay() {
-    const overlay = els.ctrlOverlay;
-    if (!overlay.width || !overlay.height) return;
-    const W = overlay.width, H = overlay.height;
-    const ctx = overlay.getContext('2d');
+    const ov = els.ctrlOverlay;
+    if (!ov.width || !ov.height) return;
+    const W = ov.width, H = ov.height;
+    const ctx = ov.getContext('2d');
     ctx.clearRect(0, 0, W, H);
-
-    // soft dim so handles pop
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
-    ctx.fillRect(0, 0, W, H);
 
     if (!state.seed) return;
 
+    // dim
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(0, 0, W, H);
+
+    const scaleFactor = Math.min(W, H) / 600;
     const N = state.gridSize;
     const pts = state.ctrlPoints;
     const imgPts = pts.map((p) => ctrlToImage(p, W, H));
+    const handles = getHandles(W, H);
 
-    // grid lines
-    ctx.strokeStyle = 'rgba(53,224,255,0.45)';
-    ctx.lineWidth = Math.max(1, W / 600);
+    // 1. Seed outline (dashed)
+    const corners = [
+      ctrlToImage({ x: 0, y: 0 }, W, H),
+      ctrlToImage({ x: 1, y: 0 }, W, H),
+      ctrlToImage({ x: 1, y: 1 }, W, H),
+      ctrlToImage({ x: 0, y: 1 }, W, H)
+    ];
+    ctx.strokeStyle = 'rgba(255, 200, 100, 0.55)';
+    ctx.lineWidth = Math.max(1, 1.5 * scaleFactor);
+    ctx.setLineDash([6 * scaleFactor, 6 * scaleFactor]);
+    ctx.beginPath();
+    ctx.moveTo(corners[0].x, corners[0].y);
+    for (let i = 1; i < 4; i++) ctx.lineTo(corners[i].x, corners[i].y);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 2. Connector lines to rotation + scale handles
+    ctx.strokeStyle = 'rgba(255, 200, 100, 0.7)';
+    ctx.lineWidth = Math.max(1, 1.5 * scaleFactor);
+    ctx.beginPath();
+    ctx.moveTo(handles.center.x, handles.center.y);
+    ctx.lineTo(handles.rotHandle.x, handles.rotHandle.y);
+    ctx.moveTo(handles.center.x, handles.center.y);
+    ctx.lineTo(handles.scaleHandle.x, handles.scaleHandle.y);
+    ctx.stroke();
+
+    // 3. Mesh grid
+    ctx.strokeStyle = 'rgba(53, 224, 255, 0.4)';
+    ctx.lineWidth = Math.max(1, 1 * scaleFactor);
     for (let cy = 0; cy < N; cy++) {
       for (let cx = 0; cx < N - 1; cx++) {
         const a = imgPts[cy * N + cx];
         const b = imgPts[cy * N + cx + 1];
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
       }
     }
     for (let cx = 0; cx < N; cx++) {
       for (let cy = 0; cy < N - 1; cy++) {
         const a = imgPts[cy * N + cx];
         const b = imgPts[(cy + 1) * N + cx];
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
       }
     }
 
-    // handles
-    const hr = Math.max(6, W / 100);
+    // 4. Control points
+    const cpR = Math.max(5, W / 120);
     imgPts.forEach((p, idx) => {
-      const active = idx === state.activePoint;
+      const isActive = idx === state.activePoint;
+      const isHover = state.hoverType === 'point' && state.hoverIdx === idx;
+      const rr = (isActive || isHover) ? cpR * 1.5 : cpR;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, active ? hr * 1.4 : hr, 0, Math.PI * 2);
-      ctx.fillStyle = active ? '#ffffff' : 'rgba(53,224,255,0.9)';
+      ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
+      ctx.fillStyle = isActive ? '#ffffff' : (isHover ? '#c8f8ff' : 'rgba(53, 224, 255, 0.9)');
       ctx.fill();
-      ctx.lineWidth = active ? 2.5 : 1.5;
-      ctx.strokeStyle = active ? '#35e0ff' : 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = Math.max(1, 1.5 * scaleFactor);
+      ctx.strokeStyle = isActive ? '#35e0ff' : 'rgba(255,255,255,0.85)';
       ctx.stroke();
     });
 
-    // center handle (drag to move whole seed)
-    const cx = state.seedCenterX * W;
-    const cyy = state.seedCenterY * H;
+    // 5. Center handle
+    const centerR = Math.max(7, W / 90);
+    const centerHover = state.hoverType === 'center';
     ctx.beginPath();
-    ctx.arc(cx, cyy, hr * 0.9, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,200,100,0.9)';
+    ctx.arc(handles.center.x, handles.center.y, centerHover ? centerR * 1.35 : centerR, 0, Math.PI * 2);
+    ctx.fillStyle = centerHover ? '#ffe7b0' : '#ffc861';
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#ffc861';
+    ctx.lineWidth = Math.max(1.5, 2 * scaleFactor);
+    ctx.strokeStyle = '#0a1a24';
     ctx.stroke();
+
+    // 6. Rotation handle
+    const rotR = Math.max(10, W / 60);
+    const rotHover = state.hoverType === 'rot';
+    ctx.beginPath();
+    ctx.arc(handles.rotHandle.x, handles.rotHandle.y, rotHover ? rotR * 1.18 : rotR, 0, Math.PI * 2);
+    ctx.fillStyle = rotHover ? '#80f0ff' : 'rgba(53, 224, 255, 0.92)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, 2 * scaleFactor);
+    ctx.strokeStyle = '#0a1a24';
+    ctx.stroke();
+    drawRotationIcon(ctx, handles.rotHandle.x, handles.rotHandle.y, rotR);
+
+    // 7. Scale handle
+    const scR = Math.max(10, W / 60);
+    const scHover = state.hoverType === 'scale';
+    ctx.beginPath();
+    ctx.arc(handles.scaleHandle.x, handles.scaleHandle.y, scHover ? scR * 1.18 : scR, 0, Math.PI * 2);
+    ctx.fillStyle = scHover ? '#ffd89a' : 'rgba(255, 200, 100, 0.92)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, 2 * scaleFactor);
+    ctx.strokeStyle = '#0a1a24';
+    ctx.stroke();
+    drawScaleIcon(ctx, handles.scaleHandle.x, handles.scaleHandle.y, scR);
   }
 
   /* ============================================================
@@ -1473,8 +1662,14 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       }
     }
     state.editingShape = on;
+    state.hoverType = null;
+    state.hoverIdx = -1;
+    state.dragMode = null;
+    state.dragStart = null;
+    state.activePoint = -1;
+
     els.ctrlOverlay.hidden = !on;
-    els.editShapeBtn.textContent = on ? '✓ Done Editing' : '✎ Edit Seed Shape';
+    els.editShapeBtn.textContent = on ? '✓ Done Editing' : '✎ Edit Seed on Canvas';
     els.editShapeBtn.classList.toggle('accent', on);
     document.body.classList.toggle('editing-shape', on);
 
@@ -1482,79 +1677,134 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       els.ctrlOverlay.width  = state.prev.width;
       els.ctrlOverlay.height = state.prev.height;
       drawCtrlOverlay();
-      toast('Drag a cyan handle to reshape · drag the amber dot to move the seed.');
+      toast('Cyan dots warp · ↻ handle rotates · square handle resizes · amber dot moves');
     }
     renderComposite(false);
   }
 
   /* ============================================================
-     POINTER HANDLERS (edit overlay)
+     POINTER HANDLERS
      ============================================================ */
   function bindCtrlOverlay() {
     const ov = els.ctrlOverlay;
 
     ov.addEventListener('pointerdown', (e) => {
       if (!state.editingShape || !state.seed) return;
+
       const rect = ov.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-
       const sX = ov.width / rect.width;
       const sY = ov.height / rect.height;
       const mx = (e.clientX - rect.left) * sX;
       const my = (e.clientY - rect.top)  * sY;
 
-      // hit-test control points first
-      let bestIdx = -1, bestDist = Infinity;
-      state.ctrlPoints.forEach((p, idx) => {
-        const ip = ctrlToImage(p, ov.width, ov.height);
-        const d = Math.hypot(ip.x - mx, ip.y - my);
-        if (d < bestDist) { bestDist = d; bestIdx = idx; }
-      });
-      const threshold = Math.max(18, ov.width / 40);
+      const hit = hitTest(mx, my, ov.width, ov.height);
+      const h = getHandles(ov.width, ov.height);
 
-      if (bestIdx >= 0 && bestDist < threshold) {
-        state.activePoint = bestIdx;
+      if (hit.type === 'point') {
+        state.activePoint = hit.idx;
         state.dragMode = 'point';
-        try { ov.setPointerCapture(e.pointerId); } catch (err) {}
-        drawCtrlOverlay();
-      } else {
-        // drag whole seed
-        state.activePoint = -1;
-        state.dragMode = 'seed';
+      } else if (hit.type === 'rot') {
+        state.dragMode = 'rotate';
         state.dragStart = {
-          centerX: state.seedCenterX,
-          centerY: state.seedCenterY,
-          mx, my
+          startRotation: state.seedRotation,
+          startAngle: Math.atan2(my - h.center.y, mx - h.center.x),
+          centerX: h.center.x,
+          centerY: h.center.y
         };
-        try { ov.setPointerCapture(e.pointerId); } catch (err) {}
+      } else if (hit.type === 'scale') {
+        state.dragMode = 'scale';
+        state.dragStart = {
+          startScale: state.seedScale,
+          startDist: Math.hypot(mx - h.center.x, my - h.center.y) || 1,
+          centerX: h.center.x,
+          centerY: h.center.y
+        };
+      } else {
+        state.dragMode = 'move';
+        state.dragStart = {
+          startCenterX: state.seedCenterX,
+          startCenterY: state.seedCenterY,
+          startMx: mx,
+          startMy: my
+        };
       }
+
+      try { ov.setPointerCapture(e.pointerId); } catch (err) {}
+      drawCtrlOverlay();
       e.preventDefault();
     });
 
     ov.addEventListener('pointermove', (e) => {
-      if (!state.editingShape || !state.dragMode) return;
+      if (!state.editingShape || !state.seed) return;
+
       const rect = ov.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
       const sX = ov.width / rect.width;
       const sY = ov.height / rect.height;
       const mx = (e.clientX - rect.left) * sX;
       const my = (e.clientY - rect.top)  * sY;
 
+      if (!state.dragMode) {
+        // hover detection only
+        const hit = hitTest(mx, my, ov.width, ov.height);
+        let newType = null, newIdx = -1;
+        if (hit.type === 'point')      { newType = 'point'; newIdx = hit.idx; }
+        else if (hit.type === 'rot')   { newType = 'rot'; }
+        else if (hit.type === 'scale') { newType = 'scale'; }
+        else if (hit.type === 'center'){ newType = 'center'; }
+
+        if (newType !== state.hoverType || newIdx !== state.hoverIdx) {
+          state.hoverType = newType;
+          state.hoverIdx = newIdx;
+          drawCtrlOverlay();
+        }
+
+        if (newType === 'rot' || newType === 'scale' || newType === 'center') {
+          ov.style.cursor = 'grab';
+        } else if (newType === 'point') {
+          ov.style.cursor = 'pointer';
+        } else {
+          ov.style.cursor = 'crosshair';
+        }
+        return;
+      }
+
+      // dragging
       if (state.dragMode === 'point' && state.activePoint >= 0) {
         const ctrl = imageToCtrl(mx, my, ov.width, ov.height);
         state.ctrlPoints[state.activePoint] = { x: ctrl.x, y: ctrl.y };
-        clearTimeout(settleTimer);
-        renderComposite(true);
-        drawCtrlOverlay();
-      } else if (state.dragMode === 'seed' && state.dragStart) {
-        const dx = (mx - state.dragStart.mx) / ov.width;
-        const dy = (my - state.dragStart.my) / ov.height;
-        state.seedCenterX = clamp(state.dragStart.centerX + dx, 0, 1);
-        state.seedCenterY = clamp(state.dragStart.centerY + dy, 0, 1);
-        syncTransformSliders();
-        clearTimeout(settleTimer);
-        renderComposite(true);
-        drawCtrlOverlay();
+      } else if (state.dragMode === 'rotate' && state.dragStart) {
+        const curAngle = Math.atan2(my - state.dragStart.centerY, mx - state.dragStart.centerX);
+        const deltaDeg = (curAngle - state.dragStart.startAngle) * 180 / Math.PI;
+        let newRot = state.dragStart.startRotation + deltaDeg;
+        while (newRot > 180) newRot -= 360;
+        while (newRot < -180) newRot += 360;
+        state.seedRotation = newRot;
+        els.rotation.value = Math.round(newRot);
+        els.valRotation.textContent = Math.round(newRot) + '°';
+      } else if (state.dragMode === 'scale' && state.dragStart) {
+        const curDist = Math.hypot(mx - state.dragStart.centerX, my - state.dragStart.centerY);
+        const ratio = curDist / state.dragStart.startDist;
+        let newScale = state.dragStart.startScale * ratio;
+        newScale = clamp(newScale, 0.2, 2.5);
+        state.seedScale = newScale;
+        els.scale.value = Math.round(newScale * 100);
+        els.valScale.textContent = Math.round(newScale * 100) + '%';
+      } else if (state.dragMode === 'move' && state.dragStart) {
+        const dx = (mx - state.dragStart.startMx) / ov.width;
+        const dy = (my - state.dragStart.startMy) / ov.height;
+        state.seedCenterX = clamp(state.dragStart.startCenterX + dx, 0, 1);
+        state.seedCenterY = clamp(state.dragStart.startCenterY + dy, 0, 1);
+        els.posX.value = Math.round(state.seedCenterX * 100);
+        els.valPosX.textContent = Math.round(state.seedCenterX * 100) + '%';
+        els.posY.value = Math.round(state.seedCenterY * 100);
+        els.valPosY.textContent = Math.round(state.seedCenterY * 100) + '%';
       }
+
+      clearTimeout(settleTimer);
+      renderComposite(true);
+      drawCtrlOverlay();
       e.preventDefault();
     });
 
@@ -1564,18 +1814,29 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       state.dragStart = null;
       state.activePoint = -1;
       try { ov.releasePointerCapture(e.pointerId); } catch (err) {}
+      syncTransformSliders();
       drawCtrlOverlay();
       scheduleRender(false);
     };
+
     ov.addEventListener('pointerup', endDrag);
     ov.addEventListener('pointercancel', endDrag);
     document.addEventListener('pointerup', (e) => {
       if (state.dragMode) endDrag(e);
     });
+
+    ov.addEventListener('pointerleave', () => {
+      if (state.dragMode) return;
+      if (state.hoverType !== null) {
+        state.hoverType = null;
+        state.hoverIdx = -1;
+        drawCtrlOverlay();
+      }
+    });
   }
 
   /* ============================================================
-     TRANSFORM SLIDERS
+     TRANSFORM SLIDERS (sidebar, syncs with handles)
      ============================================================ */
   function syncTransformSliders() {
     els.rotation.value = Math.round(state.seedRotation);
@@ -1690,10 +1951,17 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       if (state.editingShape) drawCtrlOverlay();
       toast('Transform reset (rotation, scale, position).');
     });
+
+    // Escape exits edit mode
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.editingShape) {
+        setEditingShape(false);
+      }
+    });
   }
 
   /* ============================================================
-     X-RAY PARAM SLIDERS
+     X-RAY SLIDERS
      ============================================================ */
   const XRAY_SLIDERS = [
     { id: 'intensity',  key: 'intensity',  out: 'valIntensity'  },
@@ -1813,7 +2081,6 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
       if (state.showXray) {
         xrayCanvas = await getXrayCanvas(state.full, 'full');
       }
-
       const seedWarped = (state.showSeed && state.seed) ? warpSeedCanvas(W, H) : null;
 
       const out = makeCanvas(W, H);
@@ -2026,4 +2293,4 @@ hr.div{border:none;border-top:1px solid var(--line-soft);margin:14px 0;}
         onload="onOpenCvLoaded()"
         onerror="onOpenCvError()"></script>
 </body>
-</html>
+  </html>
